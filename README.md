@@ -29,8 +29,8 @@ Si el organizador agrega un jugador con correo, cuando esa persona se registre c
 
 1. Entra a [vercel.com](https://vercel.com) con tu cuenta de GitHub y crea un proyecto importando este repo.
 2. En el proyecto de Vercel: **Storage → Create Database → Neon (Postgres)**, plan gratis. Vercel agrega `DATABASE_URL` a las variables del proyecto.
-3. Crea las tablas una vez desde tu computador: copia `DATABASE_URL` de Vercel a `.env.local` y corre `npm run db:migrate`.
-4. Redeploy. Regístrate primero para quedar como organizador.
+3. Redeploy. El build crea/actualiza las tablas solo (`scripts/migrate.mjs`, idempotente).
+4. Regístrate primero para quedar como organizador.
 
 ### Dominio por3.app
 
