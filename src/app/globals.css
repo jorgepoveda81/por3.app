@@ -1,0 +1,44 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f4f2ec;
+  --color-card: #fbfaf7;
+  --color-ink: #16181a;
+  --color-muted: #6b6e70;
+  --color-line: #dcd8ce;
+  --color-court: #1e5b45;
+  --color-court-soft: #e3ece6;
+  --color-ball: #d6ef45;
+  --color-alert: #b3261e;
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-feature-settings: "tnum" 1;
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer components {
+  .label {
+    @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-muted;
+  }
+  .btn {
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-md bg-ink px-4 text-sm font-semibold text-paper transition-colors hover:bg-court disabled:opacity-50;
+  }
+  .btn-ghost {
+    @apply inline-flex h-10 items-center justify-center rounded-md border border-line px-4 text-sm font-semibold text-ink transition-colors hover:border-ink;
+  }
+  .input {
+    @apply h-11 w-full rounded-md border border-line bg-card px-3 text-[15px] outline-none transition-colors placeholder:text-muted/60 focus:border-ink;
+  }
+  .panel {
+    @apply rounded-lg border border-line bg-card;
+  }
+}
