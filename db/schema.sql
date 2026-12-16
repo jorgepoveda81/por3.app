@@ -1,4 +1,4 @@
--- PadelMania: esquema Postgres (idempotente)
+-- Por3: esquema Postgres (idempotente)
 create extension if not exists pgcrypto;
 
 create table if not exists users (

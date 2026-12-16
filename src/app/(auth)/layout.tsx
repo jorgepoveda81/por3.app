@@ -5,7 +5,7 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
     <div className="grid min-h-dvh lg:grid-cols-[1fr_1.1fr]">
       <section className="relative hidden overflow-hidden bg-court text-paper lg:block">
         {/* Esquema de cancha de pádel: líneas finas, sin ilustraciones */}
-        <svg viewBox="0 0 200 400" className="absolute inset-y-10 left-1/2 h-[calc(100%-5rem)] -translate-x-1/2 opacity-25" fill="none" stroke="currentColor" strokeWidth="1.2">
+        <svg viewBox="0 0 200 400" className="absolute left-1/2 top-12 h-[58%] -translate-x-1/2 opacity-25" fill="none" stroke="currentColor" strokeWidth="1.2">
           <rect x="10" y="10" width="180" height="380" />
           <line x1="10" y1="200" x2="190" y2="200" strokeWidth="2.5" />
           <line x1="10" y1="80" x2="190" y2="80" />

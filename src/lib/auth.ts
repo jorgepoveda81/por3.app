@@ -7,7 +7,7 @@ import { cache } from "react";
 import { sql } from "./db";
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
-const COOKIE = "pm_session";
+const COOKIE = "por3_session";
 const SESSION_DAYS = 60;
 
 export type User = { id: string; email: string; name: string; role: "player" | "organizer"; playerId: string | null };

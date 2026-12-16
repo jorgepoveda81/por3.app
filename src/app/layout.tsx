@@ -6,7 +6,7 @@ const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], axes: 
 const mono = JetBrains_Mono({ variable: "--font-mono", subsets: ["latin"], weight: ["500", "700"] });
 
 export const metadata: Metadata = {
-  title: { default: "PadelMania", template: "%s · PadelMania" },
+  title: { default: "Por3", template: "%s · Por3" },
   description: "Torneos de pádel formato Americano: rondas, resultados y ranking.",
 };
 

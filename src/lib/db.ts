@@ -5,7 +5,7 @@ const globalForDb = globalThis as unknown as { sql?: postgres.Sql };
 
 export const sql =
   globalForDb.sql ??
-  postgres(process.env.DATABASE_URL ?? "postgres://localhost/padelmania", {
+  postgres(process.env.DATABASE_URL ?? "postgres://localhost/por3", {
     max: 5,
     idle_timeout: 20,
     // Neon y la mayoría de proveedores gratis piden SSL; local no.

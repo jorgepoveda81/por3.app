@@ -1,4 +1,4 @@
-# PadelMania
+# Por3
 
 App web para torneos de pádel en formato **Americano**: las parejas rotan cada ronda y los puntos son individuales.
 
