@@ -32,6 +32,15 @@ Si el organizador agrega un jugador con correo, cuando esa persona se registre c
 3. Crea las tablas una vez desde tu computador: copia `DATABASE_URL` de Vercel a `.env.local` y corre `npm run db:migrate`.
 4. Redeploy. Regístrate primero para quedar como organizador.
 
+### Dominio por3.app
+
+1. En Vercel: **Settings → Domains → Add** y escribe `por3.app` (y `www.por3.app` si lo quieres, redirigiendo al principal).
+2. Vercel muestra los registros DNS a crear. En el proveedor donde compraste el dominio:
+   - Si Vercel te pide un registro `A` para `por3.app`, créalo con el valor que muestre.
+   - Para `www`, un `CNAME` con el valor que muestre.
+   - Alternativa: cambiar los nameservers del dominio a los de Vercel.
+3. Espera a que Vercel marque el dominio como válido. El certificado HTTPS es automático (los dominios `.app` exigen HTTPS).
+
 ## Pruebas
 
 ```bash
