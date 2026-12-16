@@ -22,6 +22,7 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
         <div className="w-full max-w-sm">
           <Wordmark className="mb-10" />
           {children}
+          <p className="mt-16 text-center text-xs text-muted">Creado por TamApp 2026</p>
         </div>
       </section>
     </div>

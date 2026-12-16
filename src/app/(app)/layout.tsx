@@ -34,6 +34,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </div>
       </header>
       <main className="mx-auto max-w-5xl px-5 py-8 sm:py-10">{children}</main>
+      <footer className="mx-auto max-w-5xl border-t border-line px-5 py-6 text-xs text-muted">Creado por TamApp 2026</footer>
     </div>
   );
 }
