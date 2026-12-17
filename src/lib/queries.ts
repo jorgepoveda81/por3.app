@@ -40,6 +40,13 @@ export type MatchRow = {
   scoreB: number | null;
 };
 
+/** Invitados sin cuenta con cuántos torneos tienen. */
+export async function listGuests() {
+  return sql<{ id: string; name: string; tournaments: number }[]>`
+    select p.id, p.name, (select count(*)::int from tournament_players tp where tp.player_id = p.id) as tournaments
+    from players p where p.user_id is null order by lower(p.name)`;
+}
+
 export async function listPlayers() {
   return sql<Player[]>`
     select p.id, p.name, p.email, p.user_id as "userId", u.role, p.avatar_updated_at as "avatarVersion"

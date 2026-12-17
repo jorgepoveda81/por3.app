@@ -2,16 +2,21 @@ import { setRole } from "@/app/actions";
 import { AddPlayerForm } from "@/components/AddPlayerForm";
 import { Avatar } from "@/components/Avatar";
 import { requireOrganizer } from "@/lib/auth";
-import { listPlayers } from "@/lib/queries";
+import { GuestRow } from "@/components/GuestRow";
+import { listGuests, listPlayers } from "@/lib/queries";
 
 export const metadata = { title: "Jugadores" };
 
 export default async function PlayersPage() {
   const me = await requireOrganizer();
-  const players = await listPlayers();
+  const [all, guests] = await Promise.all([listPlayers(), listGuests()]);
+  const players = all.filter((p) => p.userId);
+  const registered = players.map((p) => ({ id: p.id, name: p.name }));
   return (
     <>
-      <p className="label mb-1">{players.length} en total</p>
+      <p className="label mb-1">
+        {players.length} con cuenta · {guests.length} invitados
+      </p>
       <h1 className="mb-8 text-3xl font-bold tracking-tight" style={{ fontStretch: "85%" }}>
         Jugadores
       </h1>
@@ -51,6 +56,25 @@ export default async function PlayersPage() {
           </li>
         ))}
       </ul>
+
+      {guests.length > 0 && (
+        <details className="group mt-10">
+          <summary className="flex cursor-pointer list-none items-center justify-between border-b border-line pb-3">
+            <span>
+              <span className="font-semibold">Invitados sin cuenta · {guests.length}</span>
+              <span className="block text-xs text-muted">
+                Si alguien ya se registró, únelo a su cuenta y su historial pasa a ella. Los que no jugaron nada se pueden borrar.
+              </span>
+            </span>
+            <span className="text-xl text-muted transition-transform group-open:rotate-45">+</span>
+          </summary>
+          <ul className="panel mt-4 divide-y divide-line text-sm">
+            {guests.map((g) => (
+              <GuestRow key={g.id} guest={g} registered={registered} />
+            ))}
+          </ul>
+        </details>
+      )}
     </>
   );
 }

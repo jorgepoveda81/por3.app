@@ -461,3 +461,42 @@ export async function replacePlayer(_: FormState, fd: FormData): Promise<FormSta
   revalidatePath(`/torneos/${m.t.id}`);
   return { ok: `Listo: entra desde la ronda ${from}.` };
 }
+
+// ---- Invitados sin cuenta
+
+/** Une un invitado (sin cuenta) con un jugador registrado: le pasa torneos y partidos, y borra al invitado. */
+export async function mergeGuest(_: FormState, fd: FormData): Promise<FormState> {
+  await requireOrganizer();
+  const guestId = str(fd, "guestId");
+  const targetId = str(fd, "targetId");
+  if (!guestId || !targetId || guestId === targetId) return { error: "Elige con quién unirlo." };
+  const [g] = await sql<{ user_id: string | null; name: string }[]>`select user_id, name from players where id = ${guestId}`;
+  const [t] = await sql<{ user_id: string | null; name: string }[]>`select user_id, name from players where id = ${targetId}`;
+  if (!g || !t) return { error: "Jugador no encontrado." };
+  if (g.user_id) return { error: "Solo se pueden unir invitados sin cuenta." };
+  const shared = await sql<{ name: string }[]>`
+    select t.name from tournament_players a join tournament_players b on a.tournament_id = b.tournament_id
+    join tournaments t on t.id = a.tournament_id
+    where a.player_id = ${guestId} and b.player_id = ${targetId}`;
+  if (shared.length) return { error: `No se puede: los dos jugaron en ${shared[0].name}.` };
+  await sql.begin(async (tx) => {
+    await tx`update tournament_players set player_id = ${targetId} where player_id = ${guestId}`;
+    for (const col of ["team_a_p1", "team_a_p2", "team_b_p1", "team_b_p2"]) {
+      await tx`update matches set ${tx(col)} = ${targetId} where ${tx(col)} = ${guestId}`;
+    }
+    await tx`delete from players where id = ${guestId}`;
+  });
+  revalidatePath("/jugadores");
+  revalidatePath("/ranking");
+  return { ok: `${g.name} quedó unido a ${t.name}.` };
+}
+
+/** Borra un invitado sin cuenta que no está en ningún torneo. */
+export async function deleteGuest(fd: FormData) {
+  await requireOrganizer();
+  const id = str(fd, "guestId");
+  await sql`delete from players p where p.id = ${id} and p.user_id is null
+            and not exists (select 1 from tournament_players tp where tp.player_id = p.id)
+            and not exists (select 1 from matches m where p.id in (m.team_a_p1, m.team_a_p2, m.team_b_p1, m.team_b_p2))`;
+  revalidatePath("/jugadores");
+}
