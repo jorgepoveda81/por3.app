@@ -16,8 +16,8 @@ async function load(tid: string) {
   const matches = await sql<M[]>`
     select round, court, team_a_p1 as a1, team_a_p2 as a2, team_b_p1 as b1, team_b_p2 as b2, score_a as "scoreA", score_b as "scoreB"
     from matches where tournament_id = ${tid} and stage = 'round' order by round, court`;
-  const people = await sql<{ playerId: string; userId: string | null; name: string; nickname: string | null }[]>`
-    select p.id as "playerId", p.user_id as "userId", p.name, p.nickname
+  const people = await sql<{ playerId: string; userId: string | null; name: string; nickname: string | null; from: number | null; until: number | null }[]>`
+    select p.id as "playerId", p.user_id as "userId", p.name, p.nickname, tp.active_from as "from", tp.active_until as "until"
     from tournament_players tp join players p on p.id = tp.player_id where tp.tournament_id = ${tid} and not tp.waitlist`;
   return { name: t?.name ?? "Torneo", matches, people };
 }
@@ -28,7 +28,7 @@ async function sendRound(tid: string, round: number, title: string) {
   const { name, matches, people } = await load(tid);
   const byPlayer = new Map(people.map((p) => [p.playerId, p]));
   const inRound = matches.filter((m) => m.round === round);
-  const targets = people.filter((p) => p.userId);
+  const targets = people.filter((p) => p.userId && (p.from == null || round >= p.from) && (p.until == null || round < p.until));
   await notifyUsers(
     targets.map((p) => p.userId!),
     (userId) => {

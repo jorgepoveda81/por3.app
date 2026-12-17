@@ -5,6 +5,7 @@ import { leaveTournament, removePlayerFromTournament, setTournamentStatus } from
 import { Avatar } from "@/components/Avatar";
 import { DeleteTournament } from "@/components/DeleteTournament";
 import { AddPlayersForm, CapacityForm, JoinForm, ShareBox, StartForm } from "@/components/OpenTournament";
+import { ReplacePlayerForm } from "@/components/ReplacePlayerForm";
 import { ScoreForm } from "@/components/ScoreForm";
 import { StandingsTable } from "@/components/StandingsTable";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -89,12 +90,22 @@ export default async function TournamentPage({ params }: PageProps<"/torneos/[id
         </section>
       )}
 
+      {canEdit && (
+        <ReplacePlayerForm
+          id={t.id}
+          current={players.filter((p) => p.activeUntil == null).map((p) => ({ id: p.id, name: p.name }))}
+          available={(await listPlayers()).filter((p) => !players.some((x) => x.id === p.id)).map((p) => ({ id: p.id, name: p.name }))}
+        />
+      )}
+
       {rounds.size > 0 && <section>
         <h2 className="label mb-3">Rondas</h2>
         <div className="space-y-6">
           {[...rounds.entries()].map(([round, ms]) => {
             const inRound = new Set(ms.flatMap((m) => [m.a1, m.a2, m.b1, m.b2]));
-            const resting = players.filter((p) => !inRound.has(p.id));
+            const resting = players.filter(
+              (p) => !inRound.has(p.id) && (p.activeFrom == null || round >= p.activeFrom) && (p.activeUntil == null || round < p.activeUntil),
+            );
             const isCurrent = round === currentRound && t.status === "in_progress";
             return (
               <div key={round} id={`ronda-${round}`} className={`panel ${isCurrent ? "border-ink" : ""}`}>

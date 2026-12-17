@@ -110,3 +110,7 @@ alter table tournaments add column if not exists notified_finished boolean not n
 
 -- Lista de espera: inscritos por encima del cupo (orden por joined_at).
 alter table tournament_players add column if not exists waitlist boolean not null default false;
+
+-- Reemplazos con el torneo empezado: rondas en que cada jugador está activo.
+alter table tournament_players add column if not exists active_from int;   -- reemplazo: entra desde esta ronda
+alter table tournament_players add column if not exists active_until int;  -- reemplazado: sale desde esta ronda

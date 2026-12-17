@@ -372,3 +372,48 @@ export async function sendTestPush() {
   await notifyUsers([user.id], { title: "POR3", body: "Las notificaciones están activas. 🎾", url: "/perfil" });
   return { ok: true };
 }
+
+/** Reemplaza a un jugador en todas sus rondas pendientes (torneo empezado). Lo jugado queda para cada uno. */
+export async function replacePlayer(_: FormState, fd: FormData): Promise<FormState> {
+  const m = await managedTournament(str(fd, "id"));
+  if (!m) return { error: "No puedes administrar este torneo." };
+  if (m.t.status !== "in_progress") return { error: "Solo se puede reemplazar con el torneo en juego." };
+  const outId = str(fd, "out");
+  let inId = str(fd, "in");
+  const newName = str(fd, "newName");
+  if (!outId) return { error: "Elige quién sale." };
+  if (!inId && !newName) return { error: "Elige o escribe quién entra." };
+
+  const [played] = await sql<{ last: number | null }[]>`
+    select max(round) as last from matches
+    where tournament_id = ${m.t.id} and score_a is not null and ${outId} in (team_a_p1, team_a_p2, team_b_p1, team_b_p2)`;
+  const from = (played?.last ?? 0) + 1;
+  const [pending] = await sql<{ n: number }[]>`
+    select count(*)::int as n from matches
+    where tournament_id = ${m.t.id} and round >= ${from} and ${outId} in (team_a_p1, team_a_p2, team_b_p1, team_b_p2)`;
+  const [{ max }] = await sql<{ max: number | null }[]>`select max(round) as max from matches where tournament_id = ${m.t.id}`;
+  if (!pending.n && from > (max ?? 0)) return { error: "Ese jugador ya no tiene partidos pendientes." };
+
+  try {
+    await sql.begin(async (tx) => {
+      if (!inId) {
+        const [p] = await tx<{ id: string }[]>`insert into players (name) values (${newName}) returning id`;
+        inId = p.id;
+      }
+      const [already] = await tx`select 1 from tournament_players where tournament_id = ${m.t.id} and player_id = ${inId} and not waitlist`;
+      if (already) throw new Error("ya-esta");
+      for (const col of ["team_a_p1", "team_a_p2", "team_b_p1", "team_b_p2"]) {
+        await tx`update matches set ${tx(col)} = ${inId}, updated_at = now()
+                 where tournament_id = ${m.t.id} and round >= ${from} and ${tx(col)} = ${outId}`;
+      }
+      await tx`update tournament_players set active_until = ${from} where tournament_id = ${m.t.id} and player_id = ${outId}`;
+      await tx`insert into tournament_players (tournament_id, player_id, active_from) values (${m.t.id}, ${inId}, ${from})
+               on conflict (tournament_id, player_id) do update set waitlist = false, active_from = ${from}, active_until = null`;
+    });
+  } catch (e) {
+    if ((e as Error).message === "ya-esta") return { error: "Quien entra ya está jugando este torneo." };
+    throw e;
+  }
+  revalidatePath(`/torneos/${m.t.id}`);
+  return { ok: `Listo: entra desde la ronda ${from}.` };
+}

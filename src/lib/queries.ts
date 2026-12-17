@@ -64,8 +64,8 @@ export async function getTournament(id: string) {
       t.max_players as "maxPlayers", t.created_by as "createdBy", t.points_per_match as "pointsPerMatch", 0 as players, 0 as "matchesTotal", 0 as "matchesPlayed"
     from tournaments t where t.id = ${id}`;
   if (!t) return null;
-  const all = await sql<{ id: string; name: string; avatarVersion: Date | null; waitlist: boolean }[]>`
-    select p.id, p.name, p.avatar_updated_at as "avatarVersion", tp.waitlist from tournament_players tp join players p on p.id = tp.player_id
+  const all = await sql<{ id: string; name: string; avatarVersion: Date | null; waitlist: boolean; activeFrom: number | null; activeUntil: number | null }[]>`
+    select p.id, p.name, p.avatar_updated_at as "avatarVersion", tp.waitlist, tp.active_from as "activeFrom", tp.active_until as "activeUntil" from tournament_players tp join players p on p.id = tp.player_id
     where tp.tournament_id = ${id} order by tp.joined_at, lower(p.name)`;
   const players = all.filter((p) => !p.waitlist);
   const waitlist = all.filter((p) => p.waitlist);
