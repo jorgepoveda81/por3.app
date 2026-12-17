@@ -14,19 +14,19 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   ];
   return (
     <div className="min-h-dvh">
-      <header className="border-b border-line bg-paper">
+      <header className="bg-navy text-white">
         <div className="mx-auto max-w-5xl px-5">
           <div className="flex h-16 items-center justify-between">
             <Link href="/" aria-label="Inicio">
               <Wordmark />
             </Link>
             <div className="flex items-center gap-4 text-sm">
-              <span className="hidden text-muted sm:inline">
+              <span className="hidden text-white/70 sm:inline">
                 {user.name}
-                {user.role === "organizer" && <span className="ml-2 label">Organizador</span>}
+                {user.role === "organizer" && <span className="label ml-2 text-lime">Organizador</span>}
               </span>
               <form action={logout}>
-                <button className="text-muted underline-offset-4 hover:text-ink hover:underline">Salir</button>
+                <button className="text-white/60 underline-offset-4 hover:text-white hover:underline">Salir</button>
               </form>
             </div>
           </div>

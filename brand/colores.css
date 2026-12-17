@@ -1,0 +1,8 @@
+:root {
+  --por3-navy: #071B35;
+  --por3-lime: #B9FF24;
+  --por3-white: #F7FAFF;
+  --por3-background: var(--por3-navy);
+  --por3-primary: var(--por3-lime);
+  --por3-text: var(--por3-white);
+}

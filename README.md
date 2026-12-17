@@ -1,10 +1,14 @@
-# Por3
+# POR3
 
 App web para torneos de pádel en formato **Americano**: las parejas rotan cada ronda y los puntos son individuales.
 
 - El organizador crea el torneo (jugadores, canchas, rondas, suma de puntos por partido) y la app arma las rondas.
 - El organizador carga los marcadores; con "suma 24", al escribir un lado se completa el otro.
 - Los jugadores entran con su cuenta y ven la tabla del torneo, sus resultados y el ranking acumulado.
+
+## Identidad visual
+
+Kit oficial en `brand/` (colores en `brand/colores.css`). Los SVG e íconos que usa la app se sirven desde `public/brand/`.
 
 ## Stack
 

@@ -35,10 +35,10 @@ export function StandingsTable({
           {rows.map((r, i) => {
             const me = r.playerId === highlightId;
             return (
-              <tr key={r.playerId} className={me ? "bg-ball/25" : undefined}>
+              <tr key={r.playerId} className={me ? "bg-lime/30" : undefined}>
                 <td className="py-2.5 pl-4 font-mono text-muted">
                   {i === 0 && r.played > 0 ? (
-                    <span className="inline-flex size-5 items-center justify-center rounded-full bg-ink text-[11px] font-bold text-paper">1</span>
+                    <span className="inline-flex size-5 items-center justify-center rounded-full bg-lime text-[11px] font-bold text-navy ring-1 ring-navy">1</span>
                   ) : (
                     i + 1
                   )}

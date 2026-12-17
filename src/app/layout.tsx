@@ -6,11 +6,11 @@ const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], axes: 
 const mono = JetBrains_Mono({ variable: "--font-mono", subsets: ["latin"], weight: ["500", "700"] });
 
 export const metadata: Metadata = {
-  title: { default: "Por3", template: "%s · Por3" },
+  title: { default: "POR3", template: "%s · POR3" },
   description: "Torneos de pádel formato Americano: rondas, resultados y ranking.",
 };
 
-export const viewport: Viewport = { themeColor: "#f4f2ec" };
+export const viewport: Viewport = { themeColor: "#071b35" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

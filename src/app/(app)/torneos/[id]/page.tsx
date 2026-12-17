@@ -73,7 +73,7 @@ export default async function TournamentPage({ params }: PageProps<"/torneos/[id
                 <div className="flex flex-col gap-1 border-b border-line px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
                   <span className="flex items-center gap-3 font-semibold">
                     Ronda {round}
-                    {isCurrent && <span className="label text-court">En curso</span>}
+                    {isCurrent && <span className="label rounded-sm bg-lime px-1.5 py-0.5 text-navy">En curso</span>}
                   </span>
                   {resting.length > 0 && (
                     <span className="text-xs text-muted">Descansan: {resting.map((p) => p.name).join(", ")}</span>

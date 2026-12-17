@@ -74,7 +74,7 @@ export default async function MyResultsPage() {
                             </span>
                             <span
                               className={`inline-flex size-6 items-center justify-center rounded text-xs font-bold ${
-                                result === "G" ? "bg-court text-paper" : result === "P" ? "border border-line text-muted" : "bg-line"
+                                result === "G" ? "bg-lime text-navy" : result === "P" ? "border border-line text-muted" : "bg-line"
                               }`}
                             >
                               {result}

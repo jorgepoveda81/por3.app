@@ -16,7 +16,7 @@ export function Nav({ items }: { items: Item[] }) {
             key={it.href}
             href={it.href}
             className={`whitespace-nowrap border-b-2 pb-3 pt-1 font-medium transition-colors ${
-              active ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"
+              active ? "border-lime text-white" : "border-transparent text-white/60 hover:text-white"
             }`}
           >
             {it.label}

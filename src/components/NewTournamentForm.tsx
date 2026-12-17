@@ -90,7 +90,7 @@ export function NewTournamentForm({ players, today }: { players: P[]; today: str
                   <label
                     key={p.id}
                     className={`cursor-pointer select-none rounded-md border px-3 py-1.5 text-sm transition-colors ${
-                      on ? "border-ink bg-ink text-paper hover:bg-court" : "border-line bg-card hover:border-ink"
+                      on ? "border-navy bg-navy text-white hover:bg-court" : "border-line bg-card hover:border-ink"
                     }`}
                   >
                     <input type="checkbox" name="players" value={p.id} checked={on} onChange={() => toggle(p.id)} className="sr-only" />
