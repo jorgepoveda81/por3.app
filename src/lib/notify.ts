@@ -115,6 +115,6 @@ export async function notifyPromoted(tid: string, playerIds: string[]) {
   const users = await sql<{ user_id: string }[]>`select user_id from players where id = any(${playerIds}) and user_id is not null`;
   await notifyUsers(
     users.map((u) => u.user_id),
-    { title: "¡Tienes cupo!", body: `Saliste de la lista de espera de ${t?.name ?? "el torneo"}. Ya estás inscrito.`, url: `/torneos/${tid}` },
+    { title: "¡Tienes cupo!", body: `Saliste de la lista de espera de ${t?.name ?? "el torneo"}. Ya tienes tu cupo.`, url: `/torneos/${tid}` },
   );
 }

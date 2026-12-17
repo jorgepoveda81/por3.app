@@ -86,7 +86,7 @@ export async function createPlayer(_: FormState, fd: FormData): Promise<FormStat
   const [user] = email ? await sql<{ id: string }[]>`select id from users where email = ${email}` : [];
   await sql`insert into players (name, email, user_id) values (${name}, ${email}, ${user?.id ?? null})`;
   revalidatePath("/jugadores");
-  return { ok: `${name} agregado.` };
+  return { ok: `Se agregó a ${name}.` };
 }
 
 export async function setRole(fd: FormData) {
@@ -169,7 +169,7 @@ export async function joinTournament(_: FormState, fd: FormData): Promise<FormSt
   const full = t.max_players != null && (await playerCount(id)) >= t.max_players;
   await sql`insert into tournament_players (tournament_id, player_id, waitlist) values (${id}, ${user.playerId}, ${full}) on conflict do nothing`;
   revalidatePath(`/torneos/${id}`);
-  if (!full) return { ok: "¡Estás inscrito!" };
+  if (!full) return { ok: "¡Ya tienes tu cupo!" };
   const [{ n }] = await sql<{ n: number }[]>`
     select count(*)::int as n from tournament_players where tournament_id = ${id} and waitlist
       and joined_at <= (select joined_at from tournament_players where tournament_id = ${id} and player_id = ${user.playerId})`;

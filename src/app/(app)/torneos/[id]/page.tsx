@@ -204,7 +204,7 @@ async function OpenSection({
           <div className="text-2xl font-bold tracking-tight" style={{ fontStretch: "85%" }}>
             Eres el puesto {waitPos} en la fila
           </div>
-          <p className="mt-1 text-sm text-muted">Si alguien sale o amplían los cupos, entras solo y te avisamos.</p>
+          <p className="mt-1 text-sm text-muted">Si alguien sale o amplían los cupos, entras automáticamente y te avisamos.</p>
           <form action={leaveTournament} className="mt-4">
             <input type="hidden" name="id" value={t.id} />
             <button className="text-sm text-muted underline underline-offset-4 hover:text-alert">Salir de la lista</button>
@@ -315,7 +315,7 @@ function JoinedCard({ t, count }: { t: { id: string; playedOn: Date; courts: num
         <img src="/brand/svg/por3-mascota-oscuro.svg" alt="" className="size-14 shrink-0" />
         <div className="min-w-0">
           <div className="text-3xl font-bold tracking-tight text-lime" style={{ fontStretch: "85%" }}>
-            ¡Quedaste inscrito!
+            ¡Ya tienes tu cupo!
           </div>
           <p className="mt-1 text-white/80">Que te diviertas. Nos vemos en la cancha.</p>
         </div>
