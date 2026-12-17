@@ -1,6 +1,7 @@
 import type { StandingRow } from "@/lib/standings";
+import { Avatar } from "./Avatar";
 
-type Row = StandingRow & { name: string; extra?: React.ReactNode };
+type Row = StandingRow & { name: string; avatarVersion?: Date | null; extra?: React.ReactNode };
 
 export function StandingsTable({
   rows,
@@ -43,9 +44,12 @@ export function StandingsTable({
                     i + 1
                   )}
                 </td>
-                <td className="px-2 py-2.5 font-medium">
-                  {r.name}
-                  {me && <span className="ml-2 label">Tú</span>}
+                <td className="px-2 py-2 font-medium">
+                  <span className="flex items-center gap-2.5">
+                    <Avatar player={{ id: r.playerId, name: r.name, avatarVersion: r.avatarVersion }} size={26} />
+                    <span className="truncate">{r.name}</span>
+                    {me && <span className="label">Tú</span>}
+                  </span>
                 </td>
                 {r.extra}
                 <td className="px-2 py-2.5 text-right font-mono text-muted">{r.played}</td>

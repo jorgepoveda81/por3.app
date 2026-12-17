@@ -2,7 +2,14 @@ import "server-only";
 import { sql } from "./db";
 import { computeStandings, type StandingRow } from "./standings";
 
-export type Player = { id: string; name: string; email: string | null; userId: string | null; role: string | null };
+export type Player = {
+  id: string;
+  name: string;
+  email: string | null;
+  userId: string | null;
+  role: string | null;
+  avatarVersion: Date | null;
+};
 export type TournamentSummary = {
   id: string;
   name: string;
@@ -29,7 +36,7 @@ export type MatchRow = {
 
 export async function listPlayers() {
   return sql<Player[]>`
-    select p.id, p.name, p.email, p.user_id as "userId", u.role
+    select p.id, p.name, p.email, p.user_id as "userId", u.role, p.avatar_updated_at as "avatarVersion"
     from players p left join users u on u.id = p.user_id
     order by lower(p.name)`;
 }
@@ -52,8 +59,8 @@ export async function getTournament(id: string) {
       t.points_per_match as "pointsPerMatch", 0 as players, 0 as "matchesTotal", 0 as "matchesPlayed"
     from tournaments t where t.id = ${id}`;
   if (!t) return null;
-  const players = await sql<{ id: string; name: string }[]>`
-    select p.id, p.name from tournament_players tp join players p on p.id = tp.player_id
+  const players = await sql<{ id: string; name: string; avatarVersion: Date | null }[]>`
+    select p.id, p.name, p.avatar_updated_at as "avatarVersion" from tournament_players tp join players p on p.id = tp.player_id
     where tp.tournament_id = ${id} order by lower(p.name)`;
   const matches = await sql<MatchRow[]>`
     select id, round, court, team_a_p1 as a1, team_a_p2 as a2, team_b_p1 as b1, team_b_p2 as b2,
@@ -66,7 +73,7 @@ export async function getTournament(id: string) {
   return { tournament: t, players, matches, standings };
 }
 
-export type RankingRow = StandingRow & { name: string; tournaments: number; avg: number };
+export type RankingRow = StandingRow & { name: string; avatarVersion: Date | null; tournaments: number; avg: number };
 
 /** Ranking acumulado de todos los torneos (partidos con marcador). */
 export async function globalRanking(): Promise<RankingRow[]> {
@@ -74,8 +81,9 @@ export async function globalRanking(): Promise<RankingRow[]> {
     select tournament_id as "tournamentId", team_a_p1 as a1, team_a_p2 as a2, team_b_p1 as b1, team_b_p2 as b2,
       score_a as "scoreA", score_b as "scoreB"
     from matches where score_a is not null and score_b is not null`;
-  const players = await sql<{ id: string; name: string }[]>`select id, name from players`;
-  const names = new Map(players.map((p) => [p.id, p.name]));
+  const players = await sql<{ id: string; name: string; avatarVersion: Date | null }[]>`
+    select id, name, avatar_updated_at as "avatarVersion" from players`;
+  const byId = new Map(players.map((p) => [p.id, p]));
   const tournamentsBy = new Map<string, Set<string>>();
   for (const m of matches)
     for (const p of [m.a1, m.a2, m.b1, m.b2]) {
@@ -88,7 +96,8 @@ export async function globalRanking(): Promise<RankingRow[]> {
   );
   return rows.map((r) => ({
     ...r,
-    name: names.get(r.playerId) ?? "—",
+    name: byId.get(r.playerId)?.name ?? "—",
+    avatarVersion: byId.get(r.playerId)?.avatarVersion ?? null,
     tournaments: tournamentsBy.get(r.playerId)?.size ?? 0,
     avg: r.played ? r.pointsFor / r.played : 0,
   }));
@@ -110,4 +119,29 @@ export async function playerNames(ids: string[]) {
   if (!ids.length) return new Map<string, string>();
   const rows = await sql<{ id: string; name: string }[]>`select id, name from players where id = any(${ids})`;
   return new Map(rows.map((r) => [r.id, r.name]));
+}
+
+export type Profile = {
+  id: string;
+  name: string;
+  nickname: string | null;
+  birthDate: Date | null;
+  side: "drive" | "reves" | "ambos" | null;
+  avatarVersion: Date | null;
+};
+
+export async function getProfile(playerId: string) {
+  const [p] = await sql<Profile[]>`
+    select id, name, nickname, birth_date as "birthDate", side, avatar_updated_at as "avatarVersion"
+    from players where id = ${playerId}`;
+  return p ?? null;
+}
+
+export function ageFrom(birth: Date | null) {
+  if (!birth) return null;
+  const b = new Date(birth);
+  const now = new Date();
+  let age = now.getUTCFullYear() - b.getUTCFullYear();
+  if (now.getUTCMonth() < b.getUTCMonth() || (now.getUTCMonth() === b.getUTCMonth() && now.getUTCDate() < b.getUTCDate())) age--;
+  return age;
 }

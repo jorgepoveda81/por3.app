@@ -13,6 +13,7 @@ export default async function TournamentPage({ params }: PageProps<"/torneos/[id
   if (!data) notFound();
   const { tournament: t, players, matches, standings } = data;
   const name = new Map(players.map((p) => [p.id, p.name]));
+  const avatars = new Map(players.map((p) => [p.id, p.avatarVersion]));
   const canEdit = user.role === "organizer" && t.status === "in_progress";
   const played = matches.filter((m) => m.scoreA != null).length;
 
@@ -58,7 +59,7 @@ export default async function TournamentPage({ params }: PageProps<"/torneos/[id
 
       <section className="mb-12">
         <h2 className="label mb-3">Tabla</h2>
-        <StandingsTable rows={standings.map((s) => ({ ...s, name: name.get(s.playerId) ?? "—" }))} highlightId={user.playerId} />
+        <StandingsTable rows={standings.map((s) => ({ ...s, name: name.get(s.playerId) ?? "—", avatarVersion: avatars.get(s.playerId) }))} highlightId={user.playerId} />
       </section>
 
       <section>

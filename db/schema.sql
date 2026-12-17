@@ -65,3 +65,14 @@ create table if not exists matches (
   unique (tournament_id, stage, round, court)
 );
 create index if not exists matches_tournament_idx on matches(tournament_id);
+
+-- Perfil de jugador (todo opcional). La foto se guarda en la BD, redimensionada a 256px (~20 KB).
+alter table players add column if not exists nickname text;
+alter table players add column if not exists birth_date date;
+alter table players add column if not exists side text;
+alter table players add column if not exists avatar bytea;
+alter table players add column if not exists avatar_type text;
+alter table players add column if not exists avatar_updated_at timestamptz;
+do $$ begin
+  alter table players add constraint players_side_check check (side is null or side in ('drive', 'reves', 'ambos'));
+exception when duplicate_object then null; end $$;

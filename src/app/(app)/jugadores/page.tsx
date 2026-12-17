@@ -1,5 +1,6 @@
 import { setRole } from "@/app/actions";
 import { AddPlayerForm } from "@/components/AddPlayerForm";
+import { Avatar } from "@/components/Avatar";
 import { requireOrganizer } from "@/lib/auth";
 import { listPlayers } from "@/lib/queries";
 
@@ -21,9 +22,12 @@ export default async function PlayersPage() {
       <ul className="panel divide-y divide-line text-sm">
         {players.map((p) => (
           <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <div className="min-w-0">
-              <div className="font-medium">{p.name}</div>
-              <div className="text-xs text-muted">{p.email ?? "Sin correo"}</div>
+            <div className="flex min-w-0 items-center gap-3">
+              <Avatar player={p} size={36} />
+              <div className="min-w-0">
+                <div className="font-medium">{p.name}</div>
+                <div className="text-xs text-muted">{p.email ?? "Sin correo"}</div>
+              </div>
             </div>
             <div className="flex items-center gap-3">
               {p.userId ? (

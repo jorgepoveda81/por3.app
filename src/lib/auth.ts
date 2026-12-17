@@ -10,7 +10,14 @@ const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) =>
 const COOKIE = "por3_session";
 const SESSION_DAYS = 60;
 
-export type User = { id: string; email: string; name: string; role: "player" | "organizer"; playerId: string | null };
+export type User = {
+  id: string;
+  email: string;
+  name: string;
+  role: "player" | "organizer";
+  playerId: string | null;
+  avatarVersion: Date | null;
+};
 
 export async function hashPassword(password: string) {
   const salt = randomBytes(16);
@@ -52,7 +59,7 @@ export const getUser = cache(async (): Promise<User | null> => {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   const rows = await sql<User[]>`
-    select u.id, u.email, u.name, u.role, p.id as "playerId"
+    select u.id, u.email, u.name, u.role, p.id as "playerId", p.avatar_updated_at as "avatarVersion"
     from sessions s
     join users u on u.id = s.user_id
     left join players p on p.user_id = u.id

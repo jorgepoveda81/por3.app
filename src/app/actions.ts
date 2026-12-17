@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createSession, destroySession, hashPassword, requireOrganizer, verifyPassword } from "@/lib/auth";
+import { createSession, destroySession, hashPassword, requireOrganizer, requireUser, verifyPassword } from "@/lib/auth";
 import { generateAmericano } from "@/lib/americano";
 import { sql } from "@/lib/db";
 import { validateScore } from "@/lib/standings";
@@ -174,4 +174,54 @@ export async function deleteTournament(fd: FormData) {
   await sql`delete from tournaments where id = ${id}`;
   revalidatePath("/");
   redirect("/");
+}
+
+// ---------- Perfil ----------
+
+const AVATAR_TYPES = ["image/jpeg", "image/webp", "image/png"];
+const AVATAR_MAX = 400 * 1024;
+
+export async function updateProfile(_: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireUser();
+  if (!user.playerId) return { error: "Tu cuenta no tiene jugador asociado." };
+
+  const name = str(fd, "name");
+  const nickname = str(fd, "nickname") || null;
+  const birthRaw = str(fd, "birthDate");
+  const sideRaw = str(fd, "side");
+  const side = ["drive", "reves", "ambos"].includes(sideRaw) ? sideRaw : null;
+
+  if (!name) return { error: "El nombre no puede quedar vacío." };
+  if (nickname && nickname.length > 30) return { error: "El apodo es muy largo (máx. 30)." };
+  let birthDate: string | null = null;
+  if (birthRaw) {
+    const d = new Date(birthRaw + "T00:00:00Z");
+    const years = (Date.now() - d.getTime()) / (365.25 * 86400_000);
+    if (Number.isNaN(d.getTime()) || years < 5 || years > 100) return { error: "Revisa la fecha de nacimiento." };
+    birthDate = birthRaw;
+  }
+
+  const photo = fd.get("photo");
+  const removePhoto = str(fd, "removePhoto") === "1";
+  let avatar: Buffer | null = null;
+  let avatarType: string | null = null;
+  if (photo instanceof File && photo.size > 0) {
+    if (!AVATAR_TYPES.includes(photo.type)) return { error: "La foto debe ser JPG, PNG o WebP." };
+    if (photo.size > AVATAR_MAX) return { error: "La foto es muy pesada." };
+    avatar = Buffer.from(await photo.arrayBuffer());
+    avatarType = photo.type;
+  }
+
+  await sql.begin(async (tx) => {
+    await tx`update players set name = ${name}, nickname = ${nickname}, birth_date = ${birthDate}, side = ${side}
+             where id = ${user.playerId}`;
+    if (avatar) {
+      await tx`update players set avatar = ${avatar}, avatar_type = ${avatarType}, avatar_updated_at = now() where id = ${user.playerId}`;
+    } else if (removePhoto) {
+      await tx`update players set avatar = null, avatar_type = null, avatar_updated_at = null where id = ${user.playerId}`;
+    }
+    await tx`update users set name = ${name} where id = ${user.id}`;
+  });
+  revalidatePath("/", "layout");
+  return { ok: "Perfil guardado." };
 }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { logout } from "@/app/actions";
 import { Nav } from "@/components/Nav";
+import { Avatar } from "@/components/Avatar";
 import { Wordmark } from "@/components/Wordmark";
 import { requireUser } from "@/lib/auth";
 
@@ -20,13 +21,20 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <Link href="/" aria-label="Inicio">
               <Wordmark className="h-9 sm:h-8" />
             </Link>
-            <div className="flex items-center gap-4 text-sm">
-              <span className="hidden text-white/70 sm:inline">
-                {user.name}
-                {user.role === "organizer" && <span className="label ml-2 text-lime">Organizador</span>}
-              </span>
-              <form action={logout}>
-                <button className="text-white/60 underline-offset-4 hover:text-white hover:underline">Salir</button>
+            <div className="flex items-center gap-2 text-sm">
+              <Link
+                href="/perfil"
+                aria-label="Mi perfil"
+                className="flex items-center gap-2.5 rounded-full py-1 pl-1 pr-1 transition-colors hover:bg-white/10 sm:pr-3"
+              >
+                <Avatar player={{ id: user.playerId ?? user.id, name: user.name, avatarVersion: user.avatarVersion }} size={36} className="ring-2 ring-lime/70" />
+                <span className="hidden text-white/80 sm:inline">
+                  {user.name}
+                  {user.role === "organizer" && <span className="label ml-2 text-lime">Organizador</span>}
+                </span>
+              </Link>
+              <form action={logout} className="hidden sm:block">
+                <button className="rounded-md px-3 py-2 text-white/60 hover:bg-white/10 hover:text-white">Salir</button>
               </form>
             </div>
           </div>
