@@ -4,9 +4,9 @@ import { useActionState, useState } from "react";
 import { addPlayersToTournament, joinTournament, setCapacity, startTournament, type FormState } from "@/app/actions";
 import { restCycle, suggestedRounds } from "@/lib/americano";
 
-export function ShareBox({ url, name }: { url: string; name: string }) {
+export function ShareBox({ url, name, details }: { url: string; name: string; details?: string }) {
   const [copied, setCopied] = useState(false);
-  const text = `Únete a "${name}" en POR3: ${url}`;
+  const text = `Únete a "${name}" en POR3${details ? ` (${details})` : ""}: ${url}`;
   return (
     <div className="panel p-4 sm:p-5">
       <div className="label mb-2">Invita con este link</div>

@@ -16,6 +16,7 @@ import {
 import { generateAmericano } from "@/lib/americano";
 import { sql } from "@/lib/db";
 import { validateScore } from "@/lib/standings";
+import { todayBogota } from "@/lib/format";
 import { notifyFinished, notifyIfRoundClosed, notifyNewTournament, notifyPromoted, notifyStarted } from "@/lib/notify";
 
 export type FormState = { error?: string; ok?: string } | undefined;
@@ -101,14 +102,41 @@ export async function setRole(fd: FormData) {
 
 // ---------- Torneos ----------
 
-const FORMATS = ["americano"]; // próximos: grupos + eliminatoria, liga...
+const FORMATS = ["americano"];
+
+/** "HH:MM" (hora de Colombia) o null si está vacío; false si es inválida. */
+function parseTime(v: string): string | null | false {
+  if (!v) return null;
+  const m = v.match(/^([01]\d|2[0-3]):([0-5]\d)/);
+  return m ? `${m[1]}:${m[2]}` : false;
+}
+
+/** Edita nombre, fecha, hora y lugar del torneo. */
+export async function updateTournamentDetails(_: FormState, fd: FormData): Promise<FormState> {
+  const m = await managedTournament(str(fd, "id"));
+  if (!m) return { error: "No puedes administrar este torneo." };
+  const name = str(fd, "name");
+  const playedOn = str(fd, "playedOn");
+  const startTime = parseTime(str(fd, "startTime"));
+  const location = str(fd, "location").slice(0, 120) || null;
+  if (!name) return { error: "Ponle nombre al torneo." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(playedOn)) return { error: "Fecha inválida." };
+  if (startTime === false) return { error: "Hora inválida." };
+  await sql`update tournaments set name = ${name}, played_on = ${playedOn}, start_time = ${startTime}, location = ${location} where id = ${m.t.id}`;
+  revalidatePath(`/torneos/${m.t.id}`);
+  revalidatePath("/");
+  return { ok: "Guardado." };
+} // próximos: grupos + eliminatoria, liga...
 
 /** Crea el torneo con inscripciones abiertas. Las rondas se arman al empezar. */
 export async function createTournament(_: FormState, fd: FormData): Promise<FormState> {
   const me = await requireCreator();
   const format = str(fd, "format") || "americano";
   const name = str(fd, "name");
-  const playedOn = str(fd, "playedOn") || new Date().toISOString().slice(0, 10);
+  const playedOn = str(fd, "playedOn") || todayBogota();
+  const startTime = parseTime(str(fd, "startTime"));
+  const location = str(fd, "location").slice(0, 120) || null;
+  if (startTime === false) return { error: "Hora inválida." };
   const maxPlayers = Number(str(fd, "maxPlayers"));
   const courts = Number(str(fd, "courts"));
   const pointsRaw = str(fd, "points");
@@ -122,8 +150,8 @@ export async function createTournament(_: FormState, fd: FormData): Promise<Form
     return { error: "Puntos por partido inválidos." };
 
   const [t] = await sql<{ id: string }[]>`
-    insert into tournaments (name, played_on, format, points_per_match, courts, max_players, status, created_by)
-    values (${name}, ${playedOn}, ${format}, ${pointsPerMatch}, ${courts}, ${maxPlayers}, 'open', ${me.id})
+    insert into tournaments (name, played_on, start_time, location, format, points_per_match, courts, max_players, status, created_by)
+    values (${name}, ${playedOn}, ${startTime}, ${location}, ${format}, ${pointsPerMatch}, ${courts}, ${maxPlayers}, 'open', ${me.id})
     returning id`;
   if (str(fd, "joinMe") === "1" && me.playerId) {
     await sql`insert into tournament_players (tournament_id, player_id) values (${t.id}, ${me.playerId}) on conflict do nothing`;

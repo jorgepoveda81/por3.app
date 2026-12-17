@@ -52,6 +52,8 @@ export function NewTournamentForm({ today, canJoin }: { today: string; canJoin: 
   const [custom, setCustom] = useState("");
   const [name, setName] = useState("");
   const [date, setDate] = useState(today);
+  const [time, setTime] = useState("");
+  const [location, setLocation] = useState("");
   const [joinMe, setJoinMe] = useState(true);
 
   const maxCourts = Math.max(1, Math.floor(players / 4));
@@ -201,9 +203,27 @@ export function NewTournamentForm({ today, canJoin }: { today: string; canJoin: 
               <span className="label">Nombre del torneo</span>
               <input name="name" className="input" placeholder="Americano del jueves" value={name} onChange={(e) => setName(e.target.value)} required />
             </label>
-            <label className="block max-w-56 space-y-1.5">
-              <span className="label">Fecha</span>
-              <input name="playedOn" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
+            <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+              <label className="block space-y-1.5">
+                <span className="label">Fecha</span>
+                <input name="playedOn" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
+              </label>
+              <label className="block space-y-1.5">
+                <span className="label">Hora de inicio</span>
+                <input name="startTime" type="time" className="input" value={time} onChange={(e) => setTime(e.target.value)} />
+              </label>
+            </div>
+            <label className="block space-y-1.5">
+              <span className="label">Lugar</span>
+              <input
+                name="location"
+                className="input"
+                placeholder="Club, sede o dirección"
+                maxLength={120}
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+              />
+              <span className="block text-xs text-muted">Hora de Colombia. El lugar abre en Google Maps.</span>
             </label>
             {canJoin && (
               <label className="flex cursor-pointer items-center gap-3 text-sm">

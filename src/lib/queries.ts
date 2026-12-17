@@ -21,6 +21,8 @@ export type TournamentSummary = {
   maxPlayers: number | null;
   createdBy: string | null;
   pointsPerMatch: number | null;
+  startTime: string | null;
+  location: string | null;
   players: number;
   waitlist?: number;
   matchesTotal: number;
@@ -48,7 +50,7 @@ export async function listPlayers() {
 export async function listTournaments() {
   return sql<TournamentSummary[]>`
     select t.id, t.name, t.played_on as "playedOn", t.status, t.format, t.courts, t.num_rounds as "numRounds",
-      t.max_players as "maxPlayers", t.created_by as "createdBy", t.points_per_match as "pointsPerMatch",
+      t.max_players as "maxPlayers", t.created_by as "createdBy", t.points_per_match as "pointsPerMatch", t.start_time as "startTime", t.location,
       (select count(*)::int from tournament_players tp where tp.tournament_id = t.id and not tp.waitlist) as players,
       (select count(*)::int from tournament_players tp where tp.tournament_id = t.id and tp.waitlist) as waitlist,
       (select count(*)::int from matches m where m.tournament_id = t.id) as "matchesTotal",
@@ -61,7 +63,7 @@ export async function getTournament(id: string) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const [t] = await sql<TournamentSummary[]>`
     select t.id, t.name, t.played_on as "playedOn", t.status, t.format, t.courts, t.num_rounds as "numRounds",
-      t.max_players as "maxPlayers", t.created_by as "createdBy", t.points_per_match as "pointsPerMatch", 0 as players, 0 as "matchesTotal", 0 as "matchesPlayed"
+      t.max_players as "maxPlayers", t.created_by as "createdBy", t.points_per_match as "pointsPerMatch", t.start_time as "startTime", t.location, 0 as players, 0 as "matchesTotal", 0 as "matchesPlayed"
     from tournaments t where t.id = ${id}`;
   if (!t) return null;
   const all = await sql<{ id: string; name: string; avatarVersion: Date | null; waitlist: boolean; activeFrom: number | null; activeUntil: number | null }[]>`

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { StatusBadge } from "@/components/StatusBadge";
 import { canCreateTournaments, getUser } from "@/lib/auth";
-import { fmtDate, pointsLabel } from "@/lib/format";
+import { fmtDate, fmtTime, pointsLabel } from "@/lib/format";
 import { listTournaments } from "@/lib/queries";
 
 export default async function Home() {
@@ -43,6 +43,11 @@ export default async function Home() {
                   </div>
                   <div className="min-w-0">
                     <div className="truncate font-semibold">{t.name}</div>
+                    {(t.startTime || t.location) && (
+                      <div className="mt-0.5 truncate text-sm text-ink">
+                        {[fmtTime(t.startTime), t.location].filter(Boolean).join(" · ")}
+                      </div>
+                    )}
                     <div className="mt-0.5 text-sm text-muted">
                       {t.status === "open" ? `${t.players}/${t.maxPlayers ?? "?"} inscritos${t.waitlist ? ` + ${t.waitlist} en espera` : ""}` : `${t.players} jugadores`} · {t.courts}{" "}
                       {t.courts === 1 ? "cancha" : "canchas"}

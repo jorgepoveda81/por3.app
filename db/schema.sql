@@ -119,3 +119,7 @@ alter table tournament_players add column if not exists active_until int;  -- re
 alter table players add column if not exists category smallint;
 alter table players drop constraint if exists players_category_check;
 alter table players add constraint players_category_check check (category between 1 and 8);
+
+-- Hora de inicio (hora de Colombia, "HH:MM") y lugar del torneo.
+alter table tournaments add column if not exists start_time text;
+alter table tournaments add column if not exists location text;

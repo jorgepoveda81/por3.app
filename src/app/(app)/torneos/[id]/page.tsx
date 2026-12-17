@@ -4,13 +4,14 @@ import { notFound } from "next/navigation";
 import { leaveTournament, removePlayerFromTournament, setTournamentStatus } from "@/app/actions";
 import { Avatar } from "@/components/Avatar";
 import { DeleteTournament } from "@/components/DeleteTournament";
+import { EditTournamentDetails } from "@/components/EditTournamentDetails";
 import { AddPlayersForm, CapacityForm, JoinForm, ShareBox, StartForm } from "@/components/OpenTournament";
 import { ReplacePlayerForm } from "@/components/ReplacePlayerForm";
 import { ScoreForm } from "@/components/ScoreForm";
 import { StandingsTable } from "@/components/StandingsTable";
 import { StatusBadge } from "@/components/StatusBadge";
 import { canManage, requireUser } from "@/lib/auth";
-import { fmtDate, pointsLabel } from "@/lib/format";
+import { fmtWhen, mapsUrl, pointsLabel } from "@/lib/format";
 import { getTournament, listPlayers, type MatchRow } from "@/lib/queries";
 import { SOCIAL } from "@/lib/social";
 
@@ -35,11 +36,22 @@ export default async function TournamentPage({ params }: PageProps<"/torneos/[id
         <div>
           <div className="mb-2 flex items-center gap-3">
             <StatusBadge status={t.status} />
-            <span className="label">{fmtDate(t.playedOn)}</span>
           </div>
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl" style={{ fontStretch: "85%" }}>
             {t.name}
           </h1>
+          <div className="mt-3 space-y-1 text-[15px]">
+            <p className="font-semibold">{fmtWhen(t.playedOn, t.startTime)}</p>
+            {t.location && (
+              <a href={mapsUrl(t.location)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-ink underline underline-offset-4">
+                <svg viewBox="0 0 24 24" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                  <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" />
+                  <circle cx="12" cy="9.5" r="2.5" />
+                </svg>
+                {t.location}
+              </a>
+            )}
+          </div>
           <p className="mt-2 text-sm text-muted">
             {t.status === "open" ? (
               <>
@@ -59,6 +71,11 @@ export default async function TournamentPage({ params }: PageProps<"/torneos/[id
             )}
           </p>
         </div>
+        {manager && (
+          <EditTournamentDetails
+            t={{ id: t.id, name: t.name, playedOn: new Date(t.playedOn).toISOString().slice(0, 10), startTime: t.startTime, location: t.location }}
+          />
+        )}
         {manager && t.status === "open" && <DeleteTournament id={t.id} name={t.name} played={0} />}
         {manager && t.status !== "open" && (
           <div className="flex flex-wrap items-start gap-2">
@@ -179,7 +196,7 @@ async function OpenSection({
   manager,
   myPlayerId,
 }: {
-  t: { id: string; name: string; courts: number; maxPlayers: number | null; playedOn: Date; pointsPerMatch: number | null };
+  t: { id: string; name: string; courts: number; maxPlayers: number | null; playedOn: Date; startTime: string | null; location: string | null; pointsPerMatch: number | null };
   players: { id: string; name: string; avatarVersion: Date | null }[];
   waitlist: { id: string; name: string; avatarVersion: Date | null }[];
   manager: boolean;
@@ -214,7 +231,7 @@ async function OpenSection({
         <JoinForm id={t.id} full={full} />
       )}
 
-      <ShareBox url={`${origin}/torneos/${t.id}`} name={t.name} />
+      <ShareBox url={`${origin}/torneos/${t.id}`} name={t.name} details={[fmtWhen(t.playedOn, t.startTime), t.location].filter(Boolean).join(", ")} />
 
       <section>
         <h2 className="label mb-3">
@@ -301,9 +318,16 @@ async function OpenSection({
   );
 }
 
-function JoinedCard({ t, count }: { t: { id: string; playedOn: Date; courts: number; maxPlayers: number | null; pointsPerMatch: number | null }; count: number }) {
+function JoinedCard({
+  t,
+  count,
+}: {
+  t: { id: string; playedOn: Date; startTime: string | null; location: string | null; courts: number; maxPlayers: number | null; pointsPerMatch: number | null };
+  count: number;
+}) {
   const facts = [
-    fmtDate(t.playedOn, { weekday: "long", day: "numeric", month: "long" }),
+    fmtWhen(t.playedOn, t.startTime),
+    t.location,
     `${t.courts} ${t.courts === 1 ? "cancha" : "canchas"}`,
     pointsLabel(t.pointsPerMatch),
     `${count}${t.maxPlayers ? `/${t.maxPlayers}` : ""} inscritos`,
@@ -321,8 +345,8 @@ function JoinedCard({ t, count }: { t: { id: string; playedOn: Date; courts: num
         </div>
       </div>
       <ul className="flex flex-wrap gap-x-4 gap-y-1 border-t border-white/10 px-5 py-3 text-sm text-white/70 sm:px-7">
-        {facts.map((f) => (
-          <li key={f} className="first-letter:uppercase">{f}</li>
+        {facts.filter(Boolean).map((f) => (
+          <li key={f}>{f}</li>
         ))}
       </ul>
       <div className="space-y-3 border-t border-white/10 px-5 py-4 text-sm sm:px-7">

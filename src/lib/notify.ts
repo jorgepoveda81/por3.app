@@ -1,6 +1,7 @@
 import "server-only";
 import { sql } from "./db";
 import { notifyUsers, subscribedUsers } from "./push";
+import { fmtWhen } from "./format";
 import { computeStandings } from "./standings";
 
 // Las 4 notificaciones de POR3:
@@ -49,12 +50,13 @@ async function sendRound(tid: string, round: number, title: string) {
 
 /** 1. Torneo nuevo. */
 export async function notifyNewTournament(tid: string, creatorId: string) {
-  const [t] = await sql<{ name: string; max_players: number | null }[]>`select name, max_players from tournaments where id = ${tid}`;
+  const [t] = await sql<{ name: string; max_players: number | null; played_on: Date; start_time: string | null; location: string | null }[]>`
+    select name, max_players, played_on, start_time, location from tournaments where id = ${tid}`;
   if (!t) return;
   const users = await subscribedUsers([creatorId]);
   await notifyUsers(users, {
     title: "Nuevo torneo en POR3",
-    body: `${t.name}: inscripciones abiertas${t.max_players ? `, ${t.max_players} cupos` : ""}. ¡Únete!`,
+    body: `${t.name} · ${fmtWhen(t.played_on, t.start_time)}${t.location ? ` · ${t.location}` : ""}. ${t.max_players ? `${t.max_players} cupos. ` : ""}¡Únete!`,
     url: `/torneos/${tid}`,
   });
 }
