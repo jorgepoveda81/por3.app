@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { leaveTournament, removePlayerFromTournament, setTournamentStatus } from "@/app/actions";
 import { Avatar } from "@/components/Avatar";
 import { DeleteTournament } from "@/components/DeleteTournament";
-import { AddPlayersForm, JoinForm, ShareBox, StartForm } from "@/components/OpenTournament";
+import { AddPlayersForm, CapacityForm, JoinForm, ShareBox, StartForm } from "@/components/OpenTournament";
 import { ScoreForm } from "@/components/ScoreForm";
 import { StandingsTable } from "@/components/StandingsTable";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -16,7 +16,7 @@ export default async function TournamentPage({ params }: PageProps<"/torneos/[id
   const { id } = await params;
   const [user, data] = await Promise.all([requireUser(), getTournament(id)]);
   if (!data) notFound();
-  const { tournament: t, players, matches, standings } = data;
+  const { tournament: t, players, waitlist, matches, standings } = data;
   const name = new Map(players.map((p) => [p.id, p.name]));
   const avatars = new Map(players.map((p) => [p.id, p.avatarVersion]));
   const manager = canManage(user, t.createdBy);
@@ -74,6 +74,7 @@ export default async function TournamentPage({ params }: PageProps<"/torneos/[id
         <OpenSection
           t={t}
           players={players}
+          waitlist={waitlist}
           manager={manager}
           myPlayerId={user.playerId}
         />
@@ -162,16 +163,19 @@ function Team({ names, win, align }: { names: [string, string]; win: boolean; al
 async function OpenSection({
   t,
   players,
+  waitlist,
   manager,
   myPlayerId,
 }: {
   t: { id: string; name: string; courts: number; maxPlayers: number | null };
   players: { id: string; name: string; avatarVersion: Date | null }[];
+  waitlist: { id: string; name: string; avatarVersion: Date | null }[];
   manager: boolean;
   myPlayerId: string | null;
 }) {
   const joined = myPlayerId != null && players.some((p) => p.id === myPlayerId);
   const full = t.maxPlayers != null && players.length >= t.maxPlayers;
+  const waitPos = myPlayerId ? waitlist.findIndex((p) => p.id === myPlayerId) + 1 : 0;
   const inT = new Set(players.map((p) => p.id));
   const available = manager ? (await listPlayers()).filter((p) => !inT.has(p.id)).map((p) => ({ id: p.id, name: p.name })) : [];
   const free = t.maxPlayers != null ? Math.max(0, t.maxPlayers - players.length) : 0;
@@ -189,10 +193,16 @@ async function OpenSection({
               <button className="text-sm text-muted underline underline-offset-4 hover:text-alert">Salirme del torneo</button>
             </form>
           </>
-        ) : full ? (
-          <span className="label rounded-sm border border-line px-2 py-1">Cupos completos</span>
+        ) : waitPos ? (
+          <>
+            <span className="label rounded-sm border border-navy px-2 py-1">Lista de espera · puesto {waitPos}</span>
+            <form action={leaveTournament}>
+              <input type="hidden" name="id" value={t.id} />
+              <button className="text-sm text-muted underline underline-offset-4 hover:text-alert">Salir de la lista</button>
+            </form>
+          </>
         ) : (
-          <JoinForm id={t.id} full={false} />
+          <JoinForm id={t.id} full={full} />
         )}
       </div>
 
@@ -232,8 +242,42 @@ async function OpenSection({
         </ul>
       </section>
 
+      {waitlist.length > 0 && (
+        <section>
+          <h2 className="label mb-3">Lista de espera · {waitlist.length}</h2>
+          <ul className="panel divide-y divide-line">
+            {waitlist.map((p, i) => (
+              <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                <Link href={`/perfil/${p.id}`} className="flex min-w-0 items-center gap-3">
+                  <span className="w-5 font-mono text-xs text-muted">{i + 1}</span>
+                  <Avatar player={p} size={30} />
+                  <span className="truncate text-sm font-medium">{p.name}</span>
+                </Link>
+                {manager && (
+                  <form action={removePlayerFromTournament}>
+                    <input type="hidden" name="id" value={t.id} />
+                    <input type="hidden" name="playerId" value={p.id} />
+                    <button className="rounded px-2 py-1 text-xs text-muted hover:bg-paper hover:text-alert" aria-label={`Quitar a ${p.name}`}>
+                      Quitar
+                    </button>
+                  </form>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {manager && (
         <>
+          <section className="panel p-4 sm:p-5">
+            <h2 className="mb-1 font-semibold">Cupos</h2>
+            <p className="mb-4 text-sm text-muted">
+              Si llegan más, amplía los cupos: entran los de la lista de espera en orden. ¿Alguien no llegó? Quítalo: entra el primero de la
+              lista, o agrega abajo a un invitado sin cuenta.
+            </p>
+            <CapacityForm id={t.id} max={t.maxPlayers} current={players.length} />
+          </section>
           <section className="panel p-4 sm:p-5">
             <h2 className="mb-4 font-semibold">Agregar jugadores a mano</h2>
             <AddPlayersForm id={t.id} available={available} />

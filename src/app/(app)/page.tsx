@@ -44,7 +44,7 @@ export default async function Home() {
                   <div className="min-w-0">
                     <div className="truncate font-semibold">{t.name}</div>
                     <div className="mt-0.5 text-sm text-muted">
-                      {t.status === "open" ? `${t.players}/${t.maxPlayers ?? "?"} inscritos` : `${t.players} jugadores`} · {t.courts}{" "}
+                      {t.status === "open" ? `${t.players}/${t.maxPlayers ?? "?"} inscritos${t.waitlist ? ` + ${t.waitlist} en espera` : ""}` : `${t.players} jugadores`} · {t.courts}{" "}
                       {t.courts === 1 ? "cancha" : "canchas"}
                       {t.numRounds ? ` · ${t.numRounds} rondas` : ""} · {pointsLabel(t.pointsPerMatch)}
                     </div>

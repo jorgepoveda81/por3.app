@@ -16,7 +16,7 @@ import {
 import { generateAmericano } from "@/lib/americano";
 import { sql } from "@/lib/db";
 import { validateScore } from "@/lib/standings";
-import { notifyFinished, notifyIfRoundClosed, notifyNewTournament, notifyStarted } from "@/lib/notify";
+import { notifyFinished, notifyIfRoundClosed, notifyNewTournament, notifyPromoted, notifyStarted } from "@/lib/notify";
 
 export type FormState = { error?: string; ok?: string } | undefined;
 
@@ -132,8 +132,30 @@ export async function createTournament(_: FormState, fd: FormData): Promise<Form
 }
 
 async function playerCount(tournamentId: string) {
-  const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from tournament_players where tournament_id = ${tournamentId}`;
+  const [{ n }] = await sql<{ n: number }[]>`
+    select count(*)::int as n from tournament_players where tournament_id = ${tournamentId} and not waitlist`;
   return n;
+}
+
+/** Sube a los primeros de la lista de espera mientras haya cupos libres. */
+async function promoteWaitlist(tournamentId: string) {
+  const promoted = await sql<{ player_id: string }[]>`
+    with t as (select max_players from tournaments where id = ${tournamentId} and status = 'open'),
+    free as (
+      select greatest(0, coalesce((select max_players from t), 0)
+        - (select count(*) from tournament_players where tournament_id = ${tournamentId} and not waitlist)) as n
+    ),
+    nextp as (
+      select player_id from tournament_players
+      where tournament_id = ${tournamentId} and waitlist
+      order by joined_at limit (select n from free)
+    )
+    update tournament_players tp set waitlist = false
+    from nextp where tp.tournament_id = ${tournamentId} and tp.player_id = nextp.player_id
+    returning tp.player_id`;
+  const ids = promoted.map((r) => r.player_id);
+  if (ids.length) after(() => notifyPromoted(tournamentId, ids));
+  return ids.length;
 }
 
 export async function joinTournament(_: FormState, fd: FormData): Promise<FormState> {
@@ -142,10 +164,14 @@ export async function joinTournament(_: FormState, fd: FormData): Promise<FormSt
   if (!user.playerId) return { error: "Tu cuenta no tiene jugador asociado." };
   const [t] = await sql<{ status: string; max_players: number | null }[]>`select status, max_players from tournaments where id = ${id}`;
   if (!t || t.status !== "open") return { error: "Las inscripciones de este torneo están cerradas." };
-  if (t.max_players != null && (await playerCount(id)) >= t.max_players) return { error: "El torneo ya está lleno." };
-  await sql`insert into tournament_players (tournament_id, player_id) values (${id}, ${user.playerId}) on conflict do nothing`;
+  const full = t.max_players != null && (await playerCount(id)) >= t.max_players;
+  await sql`insert into tournament_players (tournament_id, player_id, waitlist) values (${id}, ${user.playerId}, ${full}) on conflict do nothing`;
   revalidatePath(`/torneos/${id}`);
-  return { ok: "¡Estás inscrito!" };
+  if (!full) return { ok: "¡Estás inscrito!" };
+  const [{ n }] = await sql<{ n: number }[]>`
+    select count(*)::int as n from tournament_players where tournament_id = ${id} and waitlist
+      and joined_at <= (select joined_at from tournament_players where tournament_id = ${id} and player_id = ${user.playerId})`;
+  return { ok: `Quedaste en la lista de espera (puesto ${n}). Te avisamos si se libera un cupo.` };
 }
 
 export async function leaveTournament(fd: FormData) {
@@ -154,6 +180,7 @@ export async function leaveTournament(fd: FormData) {
   if (!user.playerId) return;
   await sql`delete from tournament_players tp using tournaments t
             where t.id = tp.tournament_id and t.status = 'open' and tp.tournament_id = ${id} and tp.player_id = ${user.playerId}`;
+  await promoteWaitlist(id);
   revalidatePath(`/torneos/${id}`);
 }
 
@@ -166,11 +193,11 @@ export async function addPlayersToTournament(_: FormState, fd: FormData): Promis
   if (!selected.length && !newNames.length) return { error: "Elige o escribe al menos un jugador." };
   const current = await playerCount(m.t.id);
   if (m.t.max_players != null && current + selected.length + newNames.length > m.t.max_players)
-    return { error: `Solo quedan ${m.t.max_players - current} cupos.` };
+    return { error: `Solo quedan ${Math.max(0, m.t.max_players - current)} cupos. Amplía los cupos o quita a alguien.` };
   await sql.begin(async (tx) => {
     const created = newNames.length ? await tx<{ id: string }[]>`insert into players ${tx(newNames.map((n) => ({ name: n })))} returning id` : [];
     const ids = [...new Set([...selected, ...created.map((r) => r.id)])];
-    await tx`insert into tournament_players ${tx(ids.map((p) => ({ tournament_id: m.t.id, player_id: p })))} on conflict do nothing`;
+    await tx`insert into tournament_players ${tx(ids.map((p) => ({ tournament_id: m.t.id, player_id: p })))} on conflict (tournament_id, player_id) do update set waitlist = false`;
   });
   revalidatePath(`/torneos/${m.t.id}`);
   return { ok: "Jugadores agregados." };
@@ -180,7 +207,23 @@ export async function removePlayerFromTournament(fd: FormData) {
   const m = await managedTournament(str(fd, "id"));
   if (!m || m.t.status !== "open") return;
   await sql`delete from tournament_players where tournament_id = ${m.t.id} and player_id = ${str(fd, "playerId")}`;
+  await promoteWaitlist(m.t.id);
   revalidatePath(`/torneos/${m.t.id}`);
+}
+
+/** Cambia los cupos antes de empezar. Si sube, entran los de la lista de espera en orden. */
+export async function setCapacity(_: FormState, fd: FormData): Promise<FormState> {
+  const m = await managedTournament(str(fd, "id"));
+  if (!m) return { error: "No puedes administrar este torneo." };
+  if (m.t.status !== "open") return { error: "El torneo ya empezó." };
+  const max = Number(str(fd, "maxPlayers"));
+  if (!Number.isInteger(max) || max < 4 || max > 60) return { error: "Cupos: entre 4 y 60." };
+  const current = await playerCount(m.t.id);
+  if (max < current) return { error: `Ya hay ${current} inscritos. Quita jugadores antes de bajar a ${max}.` };
+  await sql`update tournaments set max_players = ${max} where id = ${m.t.id}`;
+  const n = await promoteWaitlist(m.t.id);
+  revalidatePath(`/torneos/${m.t.id}`);
+  return { ok: n ? `Cupos: ${max}. Entraron ${n} de la lista de espera.` : `Cupos: ${max}.` };
 }
 
 export async function startTournament(_: FormState, fd: FormData): Promise<FormState> {
@@ -189,7 +232,7 @@ export async function startTournament(_: FormState, fd: FormData): Promise<FormS
   if (m.t.status !== "open") return { error: "El torneo ya empezó." };
   const numRounds = Number(str(fd, "rounds"));
   if (!Number.isInteger(numRounds) || numRounds < 1 || numRounds > 40) return { error: "Rondas: entre 1 y 40." };
-  const players = await sql<{ player_id: string }[]>`select player_id from tournament_players where tournament_id = ${m.t.id}`;
+  const players = await sql<{ player_id: string }[]>`select player_id from tournament_players where tournament_id = ${m.t.id} and not waitlist`;
   if (players.length < 4) return { error: "Se necesitan al menos 4 jugadores." };
   const rounds = generateAmericano(players.map((p) => p.player_id), m.t.courts, numRounds);
   await sql.begin(async (tx) => {
@@ -205,6 +248,7 @@ export async function startTournament(_: FormState, fd: FormData): Promise<FormS
       })),
     );
     await tx`delete from matches where tournament_id = ${m.t.id}`;
+    await tx`delete from tournament_players where tournament_id = ${m.t.id} and waitlist`;
     await tx`insert into matches ${tx(rows)}`;
     await tx`update tournaments set status = 'in_progress', num_rounds = ${numRounds} where id = ${m.t.id}`;
   });

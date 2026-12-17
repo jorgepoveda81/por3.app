@@ -107,3 +107,6 @@ create index if not exists push_subscriptions_user_idx on push_subscriptions(use
 -- Control para no repetir avisos push.
 alter table tournaments add column if not exists notified_round int not null default 0;
 alter table tournaments add column if not exists notified_finished boolean not null default false;
+
+-- Lista de espera: inscritos por encima del cupo (orden por joined_at).
+alter table tournament_players add column if not exists waitlist boolean not null default false;

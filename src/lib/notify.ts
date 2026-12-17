@@ -18,7 +18,7 @@ async function load(tid: string) {
     from matches where tournament_id = ${tid} and stage = 'round' order by round, court`;
   const people = await sql<{ playerId: string; userId: string | null; name: string; nickname: string | null }[]>`
     select p.id as "playerId", p.user_id as "userId", p.name, p.nickname
-    from tournament_players tp join players p on p.id = tp.player_id where tp.tournament_id = ${tid}`;
+    from tournament_players tp join players p on p.id = tp.player_id where tp.tournament_id = ${tid} and not tp.waitlist`;
   return { name: t?.name ?? "Torneo", matches, people };
 }
 
@@ -105,5 +105,16 @@ export async function notifyFinished(tid: string) {
         url: `/torneos/${tid}`,
       };
     },
+  );
+}
+
+/** Avisa a quienes pasaron de la lista de espera a inscritos. */
+export async function notifyPromoted(tid: string, playerIds: string[]) {
+  if (!playerIds.length) return;
+  const [t] = await sql<{ name: string }[]>`select name from tournaments where id = ${tid}`;
+  const users = await sql<{ user_id: string }[]>`select user_id from players where id = any(${playerIds}) and user_id is not null`;
+  await notifyUsers(
+    users.map((u) => u.user_id),
+    { title: "¡Tienes cupo!", body: `Saliste de la lista de espera de ${t?.name ?? "el torneo"}. Ya estás inscrito.`, url: `/torneos/${tid}` },
   );
 }

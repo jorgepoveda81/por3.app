@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { addPlayersToTournament, joinTournament, startTournament, type FormState } from "@/app/actions";
+import { addPlayersToTournament, joinTournament, setCapacity, startTournament, type FormState } from "@/app/actions";
 import { restCycle, suggestedRounds } from "@/lib/americano";
 
 export function ShareBox({ url, name }: { url: string; name: string }) {
@@ -38,9 +38,10 @@ export function JoinForm({ id, full }: { id: string; full: boolean }) {
   return (
     <form action={action} className="flex flex-col items-start gap-2">
       <input type="hidden" name="id" value={id} />
-      <button className="btn h-12 px-8 text-base" disabled={pending || full}>
-        {full ? "Torneo lleno" : pending ? "Inscribiendo…" : "Unirme al torneo"}
+      <button className={`${full ? "btn-ghost" : "btn"} h-12 px-8 text-base`} disabled={pending}>
+        {pending ? "Inscribiendo…" : full ? "Unirme a la lista de espera" : "Unirme al torneo"}
       </button>
+      {full && <p className="text-xs text-muted">Los cupos están llenos. Si alguien sale o se amplían, entras en orden.</p>}
       {state?.error && <p className="text-sm text-alert">{state.error}</p>}
     </form>
   );
@@ -147,6 +148,24 @@ export function StartForm({ id, players, courts, max }: { id: string; players: n
         <p className="text-xs text-alert">Con {r} rondas no todos juegan la misma cantidad de partidos. Usa un múltiplo de {cycle}.</p>
       )}
       {state?.error && <p className="text-sm text-alert">{state.error}</p>}
+    </form>
+  );
+}
+
+export function CapacityForm({ id, max, current }: { id: string; max: number | null; current: number }) {
+  const [state, action, pending] = useActionState<FormState, FormData>(setCapacity, undefined);
+  return (
+    <form action={action} className="flex flex-wrap items-end gap-3">
+      <input type="hidden" name="id" value={id} />
+      <label className="space-y-1.5">
+        <span className="label">Cupos</span>
+        <input name="maxPlayers" type="number" min={Math.max(4, current)} max={60} defaultValue={max ?? current} className="input w-24 font-mono" />
+      </label>
+      <button className="btn-ghost h-11" disabled={pending}>
+        {pending ? "Guardando…" : "Cambiar cupos"}
+      </button>
+      {state?.error && <p className="w-full text-sm text-alert">{state.error}</p>}
+      {state?.ok && <p className="w-full text-sm text-muted">{state.ok}</p>}
     </form>
   );
 }

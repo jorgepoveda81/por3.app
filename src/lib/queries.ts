@@ -22,6 +22,7 @@ export type TournamentSummary = {
   createdBy: string | null;
   pointsPerMatch: number | null;
   players: number;
+  waitlist?: number;
   matchesTotal: number;
   matchesPlayed: number;
 };
@@ -48,7 +49,8 @@ export async function listTournaments() {
   return sql<TournamentSummary[]>`
     select t.id, t.name, t.played_on as "playedOn", t.status, t.format, t.courts, t.num_rounds as "numRounds",
       t.max_players as "maxPlayers", t.created_by as "createdBy", t.points_per_match as "pointsPerMatch",
-      (select count(*)::int from tournament_players tp where tp.tournament_id = t.id) as players,
+      (select count(*)::int from tournament_players tp where tp.tournament_id = t.id and not tp.waitlist) as players,
+      (select count(*)::int from tournament_players tp where tp.tournament_id = t.id and tp.waitlist) as waitlist,
       (select count(*)::int from matches m where m.tournament_id = t.id) as "matchesTotal",
       (select count(*)::int from matches m where m.tournament_id = t.id and m.score_a is not null) as "matchesPlayed"
     from tournaments t
@@ -62,9 +64,11 @@ export async function getTournament(id: string) {
       t.max_players as "maxPlayers", t.created_by as "createdBy", t.points_per_match as "pointsPerMatch", 0 as players, 0 as "matchesTotal", 0 as "matchesPlayed"
     from tournaments t where t.id = ${id}`;
   if (!t) return null;
-  const players = await sql<{ id: string; name: string; avatarVersion: Date | null }[]>`
-    select p.id, p.name, p.avatar_updated_at as "avatarVersion" from tournament_players tp join players p on p.id = tp.player_id
+  const all = await sql<{ id: string; name: string; avatarVersion: Date | null; waitlist: boolean }[]>`
+    select p.id, p.name, p.avatar_updated_at as "avatarVersion", tp.waitlist from tournament_players tp join players p on p.id = tp.player_id
     where tp.tournament_id = ${id} order by tp.joined_at, lower(p.name)`;
+  const players = all.filter((p) => !p.waitlist);
+  const waitlist = all.filter((p) => p.waitlist);
   const matches = await sql<MatchRow[]>`
     select id, round, court, team_a_p1 as a1, team_a_p2 as a2, team_b_p1 as b1, team_b_p2 as b2,
       score_a as "scoreA", score_b as "scoreB"
@@ -73,7 +77,7 @@ export async function getTournament(id: string) {
     players.map((p) => p.id),
     matches.map((m) => ({ teamA: [m.a1, m.a2], teamB: [m.b1, m.b2], scoreA: m.scoreA, scoreB: m.scoreB })),
   );
-  return { tournament: t, players, matches, standings };
+  return { tournament: t, players, waitlist, matches, standings };
 }
 
 export type Podium = { gold: number; silver: number; bronze: number };
@@ -202,7 +206,7 @@ export async function publicProfile(playerId: string) {
   const tournaments = await sql<{ id: string; name: string; playedOn: Date; status: string }[]>`
     select t.id, t.name, t.played_on as "playedOn", t.status
     from tournament_players tp join tournaments t on t.id = tp.tournament_id
-    where tp.player_id = ${playerId} and t.status <> 'open'
+    where tp.player_id = ${playerId} and not tp.waitlist and t.status <> 'open'
     order by t.played_on desc, t.created_at desc`;
   const ids = tournaments.map((t) => t.id);
   const matches = ids.length
