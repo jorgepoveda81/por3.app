@@ -243,10 +243,7 @@ export async function setTournamentStatus(fd: FormData) {
 
 export async function deleteTournament(fd: FormData) {
   const m = await managedTournament(str(fd, "id"));
-  if (!m) return;
-  const [{ played }] = await sql<{ played: number }[]>`
-    select count(*)::int as played from matches where tournament_id = ${m.t.id} and score_a is not null`;
-  if (played > 0) return; // no se borra un torneo con resultados
+  if (!m || str(fd, "confirm") !== "1") return;
   await sql`delete from tournaments where id = ${m.t.id}`;
   revalidatePath("/");
   redirect("/");

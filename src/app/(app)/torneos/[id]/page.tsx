@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { deleteTournament, leaveTournament, removePlayerFromTournament, setTournamentStatus } from "@/app/actions";
+import { leaveTournament, removePlayerFromTournament, setTournamentStatus } from "@/app/actions";
 import { Avatar } from "@/components/Avatar";
+import { DeleteTournament } from "@/components/DeleteTournament";
 import { AddPlayersForm, JoinForm, ShareBox, StartForm } from "@/components/OpenTournament";
 import { ScoreForm } from "@/components/ScoreForm";
 import { StandingsTable } from "@/components/StandingsTable";
@@ -56,25 +57,15 @@ export default async function TournamentPage({ params }: PageProps<"/torneos/[id
             )}
           </p>
         </div>
-        {manager && t.status === "open" && (
-          <form action={deleteTournament}>
-            <input type="hidden" name="id" value={t.id} />
-            <button className="btn-ghost text-alert hover:border-alert">Eliminar</button>
-          </form>
-        )}
+        {manager && t.status === "open" && <DeleteTournament id={t.id} name={t.name} played={0} />}
         {manager && t.status !== "open" && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-start gap-2">
             <form action={setTournamentStatus}>
               <input type="hidden" name="id" value={t.id} />
               <input type="hidden" name="status" value={t.status === "finished" ? "in_progress" : "finished"} />
               <button className={t.status === "finished" ? "btn-ghost" : "btn"}>{t.status === "finished" ? "Reabrir" : "Finalizar torneo"}</button>
             </form>
-            {played === 0 && (
-              <form action={deleteTournament}>
-                <input type="hidden" name="id" value={t.id} />
-                <button className="btn-ghost text-alert hover:border-alert">Eliminar</button>
-              </form>
-            )}
+            <DeleteTournament id={t.id} name={t.name} played={played} />
           </div>
         )}
       </header>
