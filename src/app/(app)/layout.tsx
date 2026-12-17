@@ -2,6 +2,9 @@ import Link from "next/link";
 import { logout } from "@/app/actions";
 import { Nav } from "@/components/Nav";
 import { Avatar } from "@/components/Avatar";
+import { InstallApp } from "@/components/InstallApp";
+import { NotificationsBanner } from "@/components/Notifications";
+import { getVapid } from "@/lib/push";
 import { Wordmark } from "@/components/Wordmark";
 import { requireUser } from "@/lib/auth";
 
@@ -41,6 +44,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <Nav items={items} />
         </div>
       </header>
+      <InstallApp />
+      <NotificationsBanner vapidKey={(await getVapid()).publicKey} />
       <main className="mx-auto max-w-5xl px-5 py-8 sm:py-10">{children}</main>
       <footer className="mx-auto max-w-5xl border-t border-line px-5 py-6 text-xs text-muted">Creado por TamApp 2026</footer>
     </div>

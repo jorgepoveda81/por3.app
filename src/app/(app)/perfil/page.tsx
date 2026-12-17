@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { logout } from "@/app/actions";
 import { avatarUrl } from "@/components/Avatar";
+import { NotificationsSettings } from "@/components/Notifications";
 import { ProfileForm } from "@/components/ProfileForm";
+import { getVapid } from "@/lib/push";
 import { requireUser } from "@/lib/auth";
 import { ageFrom, getProfile } from "@/lib/queries";
 
@@ -38,6 +40,8 @@ export default async function ProfilePage() {
           Ver cómo lo ven los demás
         </Link>
       </p>
+
+      <NotificationsSettings vapidKey={(await getVapid()).publicKey} />
 
       <form action={logout} className="mt-12 border-t border-line pt-6">
         <button className="btn-ghost h-12 w-full sm:w-auto">Cerrar sesión</button>

@@ -87,3 +87,23 @@ alter table tournament_players add column if not exists joined_at timestamptz no
 -- Roles: player (juega), premium (puede crear torneos), organizer (administra todo).
 alter table users drop constraint if exists users_role_check;
 alter table users add constraint users_role_check check (role in ('player', 'premium', 'organizer'));
+
+-- Configuración interna (p. ej. llaves VAPID para notificaciones, generadas una vez).
+create table if not exists app_settings (
+  key text primary key,
+  value text not null
+);
+
+-- Suscripciones de notificaciones push (una por dispositivo/navegador).
+create table if not exists push_subscriptions (
+  endpoint text primary key,
+  user_id uuid not null references users(id) on delete cascade,
+  p256dh text not null,
+  auth text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists push_subscriptions_user_idx on push_subscriptions(user_id);
+
+-- Control para no repetir avisos push.
+alter table tournaments add column if not exists notified_round int not null default 0;
+alter table tournaments add column if not exists notified_finished boolean not null default false;

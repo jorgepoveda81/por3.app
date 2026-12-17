@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import {
   createSession,
   destroySession,
@@ -15,6 +16,7 @@ import {
 import { generateAmericano } from "@/lib/americano";
 import { sql } from "@/lib/db";
 import { validateScore } from "@/lib/standings";
+import { notifyFinished, notifyIfRoundClosed, notifyNewTournament, notifyStarted } from "@/lib/notify";
 
 export type FormState = { error?: string; ok?: string } | undefined;
 
@@ -124,6 +126,7 @@ export async function createTournament(_: FormState, fd: FormData): Promise<Form
   if (str(fd, "joinMe") === "1" && me.playerId) {
     await sql`insert into tournament_players (tournament_id, player_id) values (${t.id}, ${me.playerId}) on conflict do nothing`;
   }
+  after(() => notifyNewTournament(t.id, me.id));
   revalidatePath("/");
   redirect(`/torneos/${t.id}`);
 }
@@ -205,6 +208,7 @@ export async function startTournament(_: FormState, fd: FormData): Promise<FormS
     await tx`insert into matches ${tx(rows)}`;
     await tx`update tournaments set status = 'in_progress', num_rounds = ${numRounds} where id = ${m.t.id}`;
   });
+  after(() => notifyStarted(m.t.id));
   revalidatePath(`/torneos/${m.t.id}`);
   revalidatePath("/");
   return { ok: "¡Arrancó el torneo!" };
@@ -227,6 +231,7 @@ export async function saveScore(_: FormState, fd: FormData): Promise<FormState> 
     const err = validateScore(a, b, m.t.points_per_match);
     if (err) return { error: err };
     await sql`update matches set score_a = ${a}, score_b = ${b}, updated_at = now() where id = ${matchId}`;
+    after(() => notifyIfRoundClosed(m.t.id));
   }
   revalidatePath(`/torneos/${m.t.id}`);
   return { ok: "Guardado" };
@@ -237,6 +242,7 @@ export async function setTournamentStatus(fd: FormData) {
   if (!m || m.t.status === "open") return;
   const status = str(fd, "status") === "finished" ? "finished" : "in_progress";
   await sql`update tournaments set status = ${status} where id = ${m.t.id}`;
+  if (status === "finished") after(() => notifyFinished(m.t.id));
   revalidatePath(`/torneos/${m.t.id}`);
   revalidatePath("/");
 }
@@ -297,4 +303,28 @@ export async function updateProfile(_: FormState, fd: FormData): Promise<FormSta
   });
   revalidatePath("/", "layout");
   return { ok: "Perfil guardado." };
+}
+
+// ---- Notificaciones push
+
+export async function savePushSubscription(sub: { endpoint: string; keys: { p256dh: string; auth: string } }) {
+  const user = await requireUser();
+  if (!sub?.endpoint?.startsWith("https://") || !sub.keys?.p256dh || !sub.keys?.auth) return { error: "Suscripción inválida." };
+  await sql`insert into push_subscriptions (endpoint, user_id, p256dh, auth)
+            values (${sub.endpoint}, ${user.id}, ${sub.keys.p256dh}, ${sub.keys.auth})
+            on conflict (endpoint) do update set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth`;
+  return { ok: true };
+}
+
+export async function removePushSubscription(endpoint: string) {
+  const user = await requireUser();
+  await sql`delete from push_subscriptions where endpoint = ${endpoint} and user_id = ${user.id}`;
+  return { ok: true };
+}
+
+export async function sendTestPush() {
+  const user = await requireUser();
+  const { notifyUsers } = await import("@/lib/push");
+  await notifyUsers([user.id], { title: "POR3", body: "Las notificaciones están activas. 🎾", url: "/perfil" });
+  return { ok: true };
 }

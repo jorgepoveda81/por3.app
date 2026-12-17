@@ -8,6 +8,8 @@ const mono = JetBrains_Mono({ variable: "--font-mono", subsets: ["latin"], weigh
 export const metadata: Metadata = {
   title: { default: "POR3", template: "%s · POR3" },
   description: "Torneos, comunidades y rankings de pádel.",
+  applicationName: "POR3",
+  appleWebApp: { capable: true, title: "POR3", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = { themeColor: "#071b35" };
