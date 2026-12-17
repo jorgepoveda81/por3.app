@@ -22,6 +22,8 @@ export type FormState = { error?: string; ok?: string } | undefined;
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 const normEmail = (e: string) => e.trim().toLowerCase();
+/** Solo rutas internas, para no redirigir a otros sitios. */
+const safeNext = (v: string) => (v.startsWith("/") && !v.startsWith("//") && !v.startsWith("/\\") ? v : "/");
 
 // ---------- Cuenta ----------
 
@@ -51,7 +53,7 @@ export async function register(_: FormState, fd: FormData): Promise<FormState> {
     return u.id;
   });
   await createSession(userId);
-  redirect("/");
+  redirect(safeNext(str(fd, "next")));
 }
 
 export async function login(_: FormState, fd: FormData): Promise<FormState> {
@@ -62,7 +64,7 @@ export async function login(_: FormState, fd: FormData): Promise<FormState> {
     return { error: "Correo o contraseña incorrectos." };
   }
   await createSession(u.id);
-  redirect("/");
+  redirect(safeNext(str(fd, "next")));
 }
 
 export async function logout() {

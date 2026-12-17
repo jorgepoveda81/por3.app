@@ -12,6 +12,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { canManage, requireUser } from "@/lib/auth";
 import { fmtDate, pointsLabel } from "@/lib/format";
 import { getTournament, listPlayers, type MatchRow } from "@/lib/queries";
+import { SOCIAL } from "@/lib/social";
 
 export default async function TournamentPage({ params }: PageProps<"/torneos/[id]">) {
   const { id } = await params;
@@ -178,7 +179,7 @@ async function OpenSection({
   manager,
   myPlayerId,
 }: {
-  t: { id: string; name: string; courts: number; maxPlayers: number | null };
+  t: { id: string; name: string; courts: number; maxPlayers: number | null; playedOn: Date; pointsPerMatch: number | null };
   players: { id: string; name: string; avatarVersion: Date | null }[];
   waitlist: { id: string; name: string; avatarVersion: Date | null }[];
   manager: boolean;
@@ -195,27 +196,23 @@ async function OpenSection({
 
   return (
     <div className="mb-12 space-y-8">
-      <div className="flex flex-wrap items-center gap-4">
-        {joined ? (
-          <>
-            <span className="label rounded-sm bg-lime px-2 py-1 text-navy">Estás inscrito</span>
-            <form action={leaveTournament}>
-              <input type="hidden" name="id" value={t.id} />
-              <button className="text-sm text-muted underline underline-offset-4 hover:text-alert">Salirme del torneo</button>
-            </form>
-          </>
-        ) : waitPos ? (
-          <>
-            <span className="label rounded-sm border border-navy px-2 py-1">Lista de espera · puesto {waitPos}</span>
-            <form action={leaveTournament}>
-              <input type="hidden" name="id" value={t.id} />
-              <button className="text-sm text-muted underline underline-offset-4 hover:text-alert">Salir de la lista</button>
-            </form>
-          </>
-        ) : (
-          <JoinForm id={t.id} full={full} />
-        )}
-      </div>
+      {joined ? (
+        <JoinedCard t={t} count={players.length} />
+      ) : waitPos ? (
+        <div className="panel border-navy p-5 sm:p-6">
+          <div className="label mb-1">Lista de espera</div>
+          <div className="text-2xl font-bold tracking-tight" style={{ fontStretch: "85%" }}>
+            Eres el puesto {waitPos} en la fila
+          </div>
+          <p className="mt-1 text-sm text-muted">Si alguien sale o amplían los cupos, entras solo y te avisamos.</p>
+          <form action={leaveTournament} className="mt-4">
+            <input type="hidden" name="id" value={t.id} />
+            <button className="text-sm text-muted underline underline-offset-4 hover:text-alert">Salir de la lista</button>
+          </form>
+        </div>
+      ) : (
+        <JoinForm id={t.id} full={full} />
+      )}
 
       <ShareBox url={`${origin}/torneos/${t.id}`} name={t.name} />
 
@@ -300,6 +297,59 @@ async function OpenSection({
           </section>
         </>
       )}
+    </div>
+  );
+}
+
+function JoinedCard({ t, count }: { t: { id: string; playedOn: Date; courts: number; maxPlayers: number | null; pointsPerMatch: number | null }; count: number }) {
+  const facts = [
+    fmtDate(t.playedOn, { weekday: "long", day: "numeric", month: "long" }),
+    `${t.courts} ${t.courts === 1 ? "cancha" : "canchas"}`,
+    pointsLabel(t.pointsPerMatch),
+    `${count}${t.maxPlayers ? `/${t.maxPlayers}` : ""} inscritos`,
+  ];
+  return (
+    <div className="overflow-hidden rounded-lg bg-navy text-white">
+      <div className="flex items-start gap-4 p-5 sm:p-7">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/svg/por3-mascota-oscuro.svg" alt="" className="size-14 shrink-0" />
+        <div className="min-w-0">
+          <div className="text-3xl font-bold tracking-tight text-lime" style={{ fontStretch: "85%" }}>
+            ¡Quedaste inscrito!
+          </div>
+          <p className="mt-1 text-white/80">Que te diviertas. Nos vemos en la cancha.</p>
+        </div>
+      </div>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 border-t border-white/10 px-5 py-3 text-sm text-white/70 sm:px-7">
+        {facts.map((f) => (
+          <li key={f} className="first-letter:uppercase">{f}</li>
+        ))}
+      </ul>
+      <div className="space-y-3 border-t border-white/10 px-5 py-4 text-sm sm:px-7">
+        <p className="text-white/80">
+          Te avisamos cuando arranque y cada vez que te toque jugar.{" "}
+          <Link href="/perfil#notificaciones" className="font-semibold text-lime underline underline-offset-4">
+            Activa las notificaciones
+          </Link>
+        </p>
+        {SOCIAL.length > 0 && (
+          <p className="text-white/80">
+            Síguenos:{" "}
+            {SOCIAL.map((n, i) => (
+              <span key={n.url}>
+                {i > 0 && " · "}
+                <a href={n.url} target="_blank" rel="noreferrer" className="font-semibold text-white underline underline-offset-4">
+                  {n.name}
+                </a>
+              </span>
+            ))}
+          </p>
+        )}
+        <form action={leaveTournament}>
+          <input type="hidden" name="id" value={t.id} />
+          <button className="text-white/50 underline underline-offset-4 hover:text-white">Salirme del torneo</button>
+        </form>
+      </div>
     </div>
   );
 }

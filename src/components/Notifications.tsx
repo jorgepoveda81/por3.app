@@ -76,7 +76,7 @@ export function NotificationsSettings({ vapidKey }: { vapidKey: string }) {
   };
 
   return (
-    <div className="panel mt-8 p-5 sm:p-8">
+    <div id="notificaciones" className="panel mt-8 scroll-mt-24 p-5 sm:p-8">
       <h2 className="mb-1 text-lg font-bold">Notificaciones</h2>
       <p className="mb-4 text-sm text-muted">Torneo nuevo, inicio del torneo, cuándo te toca jugar y tu posición final.</p>
       {env === "ios-install" ? (
