@@ -121,15 +121,36 @@ export function AddPlayersForm({ id, available }: { id: string; available: { id:
 
 export function StartForm({ id, players, courts, max }: { id: string; players: number; courts: number; max: number | null }) {
   const [state, action, pending] = useActionState<FormState, FormData>(startTournament, undefined);
-  const effCourts = Math.min(courts, Math.max(1, Math.floor(players / 4)));
+  const maxCourts = Math.max(1, Math.floor(players / 4));
+  const [courtsIn, setCourtsIn] = useState<number | null>(null);
+  const effCourts = Math.min(courtsIn ?? courts, maxCourts);
   const suggested = players >= 4 ? suggestedRounds(players, effCourts) : 0;
   const [rounds, setRounds] = useState<number | null>(null);
+  const [roundsFor, setRoundsFor] = useState(effCourts);
+  // Si cambian las canchas, vuelve a la sugerencia de rondas (ajuste durante el render).
+  if (roundsFor !== effCourts) {
+    setRoundsFor(effCourts);
+    setRounds(null);
+  }
   const r = rounds ?? suggested;
   const cycle = players >= 4 ? restCycle(players, effCourts) : 1;
+  const resting = players - effCourts * 4;
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="id" value={id} />
-      <div className="flex items-end gap-4">
+      <div className="flex flex-wrap items-end gap-4">
+        <label className="space-y-1.5">
+          <span className="label">Canchas</span>
+          <input
+            name="courts"
+            type="number"
+            min={1}
+            max={maxCourts}
+            className="input w-24 font-mono"
+            value={effCourts}
+            onChange={(e) => setCourtsIn(Math.max(1, Number(e.target.value) || 1))}
+          />
+        </label>
         <label className="space-y-1.5">
           <span className="label">Rondas</span>
           <input name="rounds" type="number" min={1} max={40} className="input w-24 font-mono" value={r || ""} onChange={(e) => setRounds(Number(e.target.value) || 1)} />
@@ -141,9 +162,16 @@ export function StartForm({ id, players, courts, max }: { id: string; players: n
       <p className="text-xs text-muted">
         {players < 4
           ? "Se necesitan al menos 4 inscritos."
-          : `${players} jugadores en ${effCourts} ${effCourts === 1 ? "cancha" : "canchas"}. Sugerido: ${suggested} rondas.`}
+          : `${players} jugadores en ${effCourts} ${effCourts === 1 ? "cancha" : "canchas"}${
+              resting > 0 ? `, descansan ${resting} por ronda` : ", juegan todos cada ronda"
+            }. Sugerido: ${suggested} rondas.`}
         {max != null && players < max && players >= 4 ? ` Aún hay ${max - players} cupos libres; puedes empezar igual.` : ""}
       </p>
+      {players >= 4 && effCourts < maxCourts && (
+        <p className="text-xs text-ink">
+          Con {players} jugadores caben hasta {maxCourts} canchas. Súbelas si las tienes disponibles.
+        </p>
+      )}
       {players >= 4 && r % cycle !== 0 && (
         <p className="text-xs text-alert">Con {r} rondas no todos juegan la misma cantidad de partidos. Usa un múltiplo de {cycle}.</p>
       )}

@@ -236,7 +236,10 @@ export async function startTournament(_: FormState, fd: FormData): Promise<FormS
   if (!Number.isInteger(numRounds) || numRounds < 1 || numRounds > 40) return { error: "Rondas: entre 1 y 40." };
   const players = await sql<{ player_id: string }[]>`select player_id from tournament_players where tournament_id = ${m.t.id} and not waitlist`;
   if (players.length < 4) return { error: "Se necesitan al menos 4 jugadores." };
-  const rounds = generateAmericano(players.map((p) => p.player_id), m.t.courts, numRounds);
+  const courts = Number(str(fd, "courts") || m.t.courts);
+  if (!Number.isInteger(courts) || courts < 1 || courts > 20) return { error: "Canchas: entre 1 y 20." };
+  const usable = Math.min(courts, Math.floor(players.length / 4));
+  const rounds = generateAmericano(players.map((p) => p.player_id), usable, numRounds);
   await sql.begin(async (tx) => {
     const rows = rounds.flatMap((r) =>
       r.matches.map((x) => ({
@@ -252,7 +255,7 @@ export async function startTournament(_: FormState, fd: FormData): Promise<FormS
     await tx`delete from matches where tournament_id = ${m.t.id}`;
     await tx`delete from tournament_players where tournament_id = ${m.t.id} and waitlist`;
     await tx`insert into matches ${tx(rows)}`;
-    await tx`update tournaments set status = 'in_progress', num_rounds = ${numRounds} where id = ${m.t.id}`;
+    await tx`update tournaments set status = 'in_progress', num_rounds = ${numRounds}, courts = ${usable} where id = ${m.t.id}`;
   });
   after(() => notifyStarted(m.t.id));
   revalidatePath(`/torneos/${m.t.id}`);
