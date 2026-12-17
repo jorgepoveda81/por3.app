@@ -18,7 +18,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <div className="mx-auto max-w-5xl px-5">
           <div className="flex h-16 items-center justify-between">
             <Link href="/" aria-label="Inicio">
-              <Wordmark />
+              <Wordmark className="h-9 sm:h-8" />
             </Link>
             <div className="flex items-center gap-4 text-sm">
               <span className="hidden text-white/70 sm:inline">

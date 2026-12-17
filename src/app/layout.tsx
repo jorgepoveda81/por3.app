@@ -7,7 +7,7 @@ const mono = JetBrains_Mono({ variable: "--font-mono", subsets: ["latin"], weigh
 
 export const metadata: Metadata = {
   title: { default: "POR3", template: "%s · POR3" },
-  description: "Torneos de pádel formato Americano: rondas, resultados y ranking.",
+  description: "Torneos, comunidades y rankings de pádel.",
 };
 
 export const viewport: Viewport = { themeColor: "#071b35" };

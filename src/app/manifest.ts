@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "POR3",
     short_name: "POR3",
-    description: "Torneos de pádel formato Americano: rondas, resultados y ranking.",
+    description: "Torneos, comunidades y rankings de pádel.",
     start_url: "/",
     display: "standalone",
     background_color: "#071B35",
