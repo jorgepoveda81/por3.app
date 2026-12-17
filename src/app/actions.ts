@@ -123,6 +123,15 @@ export async function updateTournamentDetails(_: FormState, fd: FormData): Promi
   if (!/^\d{4}-\d{2}-\d{2}$/.test(playedOn)) return { error: "Fecha inválida." };
   if (startTime === false) return { error: "Hora inválida." };
   await sql`update tournaments set name = ${name}, played_on = ${playedOn}, start_time = ${startTime}, location = ${location} where id = ${m.t.id}`;
+  // Antes de empezar también se pueden cambiar puntos y canchas, sin tocar los inscritos.
+  if (m.t.status === "open" && fd.has("points")) {
+    const pointsRaw = str(fd, "points");
+    const points = pointsRaw === "" ? null : Number(pointsRaw);
+    if (points != null && (!Number.isInteger(points) || points < 1 || points > 99)) return { error: "Puntos por partido inválidos." };
+    const courts = Number(str(fd, "courts"));
+    if (!Number.isInteger(courts) || courts < 1 || courts > 20) return { error: "Canchas: entre 1 y 20." };
+    await sql`update tournaments set points_per_match = ${points}, courts = ${courts} where id = ${m.t.id}`;
+  }
   revalidatePath(`/torneos/${m.t.id}`);
   revalidatePath("/");
   return { ok: "Guardado." };

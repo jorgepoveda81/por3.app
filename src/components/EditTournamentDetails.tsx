@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { updateTournamentDetails, type FormState } from "@/app/actions";
 
-type T = { id: string; name: string; playedOn: string; startTime: string | null; location: string | null };
+type T = { id: string; name: string; playedOn: string; startTime: string | null; location: string | null; open: boolean; points: number | null; courts: number };
 
 export function EditTournamentDetails({ t }: { t: T }) {
   const [state, action, pending] = useActionState<FormState, FormData>(updateTournamentDetails, undefined);
@@ -31,6 +31,19 @@ export function EditTournamentDetails({ t }: { t: T }) {
           <input name="location" className="input" maxLength={120} defaultValue={t.location ?? ""} placeholder="Club, sede o dirección" />
           <span className="block text-xs text-muted">Hora de Colombia.</span>
         </label>
+        {t.open && (
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block space-y-1.5">
+              <span className="label">Puntos sumados</span>
+              <input name="points" type="number" min={1} max={99} className="input font-mono" defaultValue={t.points ?? ""} placeholder="Libre" />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="label">Canchas</span>
+              <input name="courts" type="number" min={1} max={20} className="input font-mono" defaultValue={t.courts} required />
+            </label>
+            <span className="col-span-2 block text-xs text-muted">Vacío en puntos = marcador libre. Los inscritos se mantienen; los cupos se cambian en “Cupos”.</span>
+          </div>
+        )}
         <div className="flex items-center gap-3">
           <button className="btn h-11 px-6" disabled={pending}>
             {pending ? "Guardando…" : "Guardar"}

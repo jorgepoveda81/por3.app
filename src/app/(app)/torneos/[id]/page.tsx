@@ -73,7 +73,7 @@ export default async function TournamentPage({ params }: PageProps<"/torneos/[id
         </div>
         {manager && (
           <EditTournamentDetails
-            t={{ id: t.id, name: t.name, playedOn: new Date(t.playedOn).toISOString().slice(0, 10), startTime: t.startTime, location: t.location }}
+            t={{ id: t.id, name: t.name, playedOn: new Date(t.playedOn).toISOString().slice(0, 10), startTime: t.startTime, location: t.location, open: t.status === "open", points: t.pointsPerMatch, courts: t.courts }}
           />
         )}
         {manager && t.status === "open" && <DeleteTournament id={t.id} name={t.name} played={0} />}
