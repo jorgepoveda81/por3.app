@@ -114,3 +114,8 @@ alter table tournament_players add column if not exists waitlist boolean not nul
 -- Reemplazos con el torneo empezado: rondas en que cada jugador está activo.
 alter table tournament_players add column if not exists active_from int;   -- reemplazo: entra desde esta ronda
 alter table tournament_players add column if not exists active_until int;  -- reemplazado: sale desde esta ronda
+
+-- Categoría de juego (1 = primera ... 8 = octava). Opcional.
+alter table players add column if not exists category smallint;
+alter table players drop constraint if exists players_category_check;
+alter table players add constraint players_category_check check (category between 1 and 8);

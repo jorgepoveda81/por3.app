@@ -5,3 +5,8 @@ export function fmtDate(d: Date | string, opts: Intl.DateTimeFormatOptions = { d
 export function pointsLabel(p: number | null) {
   return p == null ? "Marcador libre" : `Suma ${p}`;
 }
+
+/** 3 -> "3.ª categoría" */
+export function categoryLabel(c: number | null | undefined) {
+  return c ? `${c}.ª categoría` : null;
+}

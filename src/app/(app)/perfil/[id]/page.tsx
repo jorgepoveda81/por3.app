@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
 import { Crown, MEDALS } from "@/components/Crown";
 import { requireUser } from "@/lib/auth";
-import { fmtDate } from "@/lib/format";
+import { categoryLabel, fmtDate } from "@/lib/format";
 import { ageFrom, publicProfile } from "@/lib/queries";
 
 const SIDE_LABEL = { drive: "Drive", reves: "Revés", ambos: "Drive y revés" } as const;
@@ -14,7 +14,7 @@ export default async function PublicProfilePage({ params }: PageProps<"/perfil/[
   if (!data) notFound();
   const { profile: p, history, podium, totals } = data;
   const age = ageFrom(p.birthDate);
-  const facts = [p.side && SIDE_LABEL[p.side], age != null && `${age} años`].filter(Boolean) as string[];
+  const facts = [categoryLabel(p.category), p.side && SIDE_LABEL[p.side], age != null && `${age} años`].filter(Boolean) as string[];
   const isMe = user.playerId === p.id;
 
   return (

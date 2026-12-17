@@ -9,6 +9,7 @@ type Props = {
   nickname: string | null;
   birthDate: string | null;
   side: "drive" | "reves" | "ambos" | null;
+  category: number | null;
   avatarUrl: string | null;
   email: string;
 };
@@ -35,6 +36,7 @@ export function ProfileForm(p: Props) {
   const [blob, setBlob] = useState<Blob | null>(null);
   const [removed, setRemoved] = useState(false);
   const [side, setSide] = useState<string>(p.side ?? "");
+  const [category, setCategory] = useState<number | null>(p.category);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -56,6 +58,7 @@ export function ProfileForm(p: Props) {
     if (blob) fd.set("photo", blob, "avatar.jpg");
     if (removed) fd.set("removePhoto", "1");
     fd.set("side", side);
+    fd.set("category", category ? String(category) : "");
     return action(fd);
   };
 
@@ -133,6 +136,27 @@ export function ProfileForm(p: Props) {
             </button>
           ))}
         </div>
+      </fieldset>
+
+      <fieldset>
+        <legend className="label mb-2">Categoría</legend>
+        <div className="grid grid-cols-4 overflow-hidden rounded-md border border-line bg-card sm:inline-grid sm:grid-cols-8">
+          {[8, 7, 6, 5, 4, 3, 2, 1].map((c, i) => (
+            <button
+              type="button"
+              key={c}
+              aria-pressed={category === c}
+              aria-label={`${c}.ª categoría`}
+              onClick={() => setCategory(category === c ? null : c)}
+              className={`h-11 px-4 font-mono text-sm font-semibold transition-colors ${
+                category === c ? "bg-navy text-white" : "text-muted hover:text-ink"
+              } ${i % 4 ? "border-l border-line" : ""} ${i >= 4 ? "border-t border-line sm:border-t-0 sm:border-l" : ""}`}
+            >
+              {c}.ª
+            </button>
+          ))}
+        </div>
+        <span className="mt-1.5 block text-xs text-muted">De 8.ª (inicio) a 1.ª. Toca de nuevo para quitarla.</span>
       </fieldset>
 
       <div className="flex items-center gap-4">

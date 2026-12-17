@@ -1,3 +1,4 @@
+import { categoryLabel } from "@/lib/format";
 import Link from "next/link";
 import { logout } from "@/app/actions";
 import { avatarUrl } from "@/components/Avatar";
@@ -16,7 +17,7 @@ export default async function ProfilePage() {
   const profile = user.playerId ? await getProfile(user.playerId) : null;
   if (!profile) return <p className="text-muted">Tu cuenta no tiene un jugador asociado.</p>;
   const age = ageFrom(profile.birthDate);
-  const facts = [profile.nickname && `“${profile.nickname}”`, profile.side && SIDE_LABEL[profile.side], age != null && `${age} años`].filter(Boolean);
+  const facts = [profile.nickname && `“${profile.nickname}”`, categoryLabel(profile.category), profile.side && SIDE_LABEL[profile.side], age != null && `${age} años`].filter(Boolean);
 
   return (
     <div className="max-w-2xl">
@@ -30,6 +31,7 @@ export default async function ProfilePage() {
           nickname={profile.nickname}
           birthDate={profile.birthDate ? new Date(profile.birthDate).toISOString().slice(0, 10) : null}
           side={profile.side}
+          category={profile.category}
           avatarUrl={avatarUrl(profile)}
           email={user.email}
         />

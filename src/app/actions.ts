@@ -318,6 +318,8 @@ export async function updateProfile(_: FormState, fd: FormData): Promise<FormSta
   const birthRaw = str(fd, "birthDate");
   const sideRaw = str(fd, "side");
   const side = ["drive", "reves", "ambos"].includes(sideRaw) ? sideRaw : null;
+  const catRaw = Number(str(fd, "category"));
+  const category = Number.isInteger(catRaw) && catRaw >= 1 && catRaw <= 8 ? catRaw : null;
 
   if (!name) return { error: "El nombre no puede quedar vacío." };
   if (nickname && nickname.length > 30) return { error: "El apodo es muy largo (máx. 30)." };
@@ -341,7 +343,7 @@ export async function updateProfile(_: FormState, fd: FormData): Promise<FormSta
   }
 
   await sql.begin(async (tx) => {
-    await tx`update players set name = ${name}, nickname = ${nickname}, birth_date = ${birthDate}, side = ${side}
+    await tx`update players set name = ${name}, nickname = ${nickname}, birth_date = ${birthDate}, side = ${side}, category = ${category}
              where id = ${user.playerId}`;
     if (avatar) {
       await tx`update players set avatar = ${avatar}, avatar_type = ${avatarType}, avatar_updated_at = now() where id = ${user.playerId}`;

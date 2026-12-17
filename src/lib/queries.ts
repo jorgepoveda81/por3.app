@@ -169,12 +169,13 @@ export type Profile = {
   nickname: string | null;
   birthDate: Date | null;
   side: "drive" | "reves" | "ambos" | null;
+  category: number | null;
   avatarVersion: Date | null;
 };
 
 export async function getProfile(playerId: string) {
   const [p] = await sql<Profile[]>`
-    select id, name, nickname, birth_date as "birthDate", side, avatar_updated_at as "avatarVersion"
+    select id, name, nickname, birth_date as "birthDate", side, category, avatar_updated_at as "avatarVersion"
     from players where id = ${playerId}`;
   return p ?? null;
 }
