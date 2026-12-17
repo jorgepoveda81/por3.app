@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { logout } from "@/app/actions";
 import { avatarUrl } from "@/components/Avatar";
 import { ProfileForm } from "@/components/ProfileForm";
@@ -31,7 +32,12 @@ export default async function ProfilePage() {
           email={user.email}
         />
       </div>
-      <p className="mt-3 text-xs text-muted">Todo es opcional excepto el nombre.</p>
+      <p className="mt-3 text-xs text-muted">
+        Todo es opcional excepto el nombre.{" "}
+        <Link href={`/perfil/${profile.id}`} className="font-semibold text-ink underline underline-offset-4">
+          Ver cómo lo ven los demás
+        </Link>
+      </p>
 
       <form action={logout} className="mt-12 border-t border-line pt-6">
         <button className="btn-ghost h-12 w-full sm:w-auto">Cerrar sesión</button>

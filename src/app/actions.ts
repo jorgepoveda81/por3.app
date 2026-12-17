@@ -2,7 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createSession, destroySession, hashPassword, requireOrganizer, requireUser, verifyPassword } from "@/lib/auth";
+import {
+  createSession,
+  destroySession,
+  hashPassword,
+  managedTournament,
+  requireCreator,
+  requireOrganizer,
+  requireUser,
+  verifyPassword,
+} from "@/lib/auth";
 import { generateAmericano } from "@/lib/americano";
 import { sql } from "@/lib/db";
 import { validateScore } from "@/lib/standings";
@@ -79,99 +88,166 @@ export async function createPlayer(_: FormState, fd: FormData): Promise<FormStat
 export async function setRole(fd: FormData) {
   const me = await requireOrganizer();
   const userId = str(fd, "userId");
-  const role = str(fd, "role") === "organizer" ? "organizer" : "player";
-  if (userId === me.id) return; // no quitarse el rol a sí mismo
+  const roleRaw = str(fd, "role");
+  const role = ["player", "premium", "organizer"].includes(roleRaw) ? roleRaw : "player";
+  if (userId === me.id) return; // no cambiarse el rol a sí mismo
   await sql`update users set role = ${role} where id = ${userId}`;
   revalidatePath("/jugadores");
 }
 
 // ---------- Torneos ----------
 
+const FORMATS = ["americano"]; // próximos: grupos + eliminatoria, liga...
+
+/** Crea el torneo con inscripciones abiertas. Las rondas se arman al empezar. */
 export async function createTournament(_: FormState, fd: FormData): Promise<FormState> {
-  const me = await requireOrganizer();
+  const me = await requireCreator();
+  const format = str(fd, "format") || "americano";
   const name = str(fd, "name");
   const playedOn = str(fd, "playedOn") || new Date().toISOString().slice(0, 10);
+  const maxPlayers = Number(str(fd, "maxPlayers"));
   const courts = Number(str(fd, "courts"));
-  const numRounds = Number(str(fd, "rounds"));
   const pointsRaw = str(fd, "points");
   const pointsPerMatch = pointsRaw === "" ? null : Number(pointsRaw);
-  const selected = fd.getAll("players").map(String);
-  const newNames = str(fd, "newPlayers")
-    .split("\n")
-    .map((s) => s.trim())
-    .filter(Boolean);
 
+  if (!FORMATS.includes(format)) return { error: "Ese formato todavía no está disponible." };
   if (!name) return { error: "Ponle nombre al torneo." };
+  if (!Number.isInteger(maxPlayers) || maxPlayers < 4 || maxPlayers > 60) return { error: "Jugadores: entre 4 y 60." };
   if (!Number.isInteger(courts) || courts < 1 || courts > 20) return { error: "Canchas: entre 1 y 20." };
-  if (!Number.isInteger(numRounds) || numRounds < 1 || numRounds > 40) return { error: "Rondas: entre 1 y 40." };
-  if (pointsPerMatch != null && (!Number.isInteger(pointsPerMatch) || pointsPerMatch < 1))
+  if (pointsPerMatch != null && (!Number.isInteger(pointsPerMatch) || pointsPerMatch < 1 || pointsPerMatch > 99))
     return { error: "Puntos por partido inválidos." };
-  if (selected.length + newNames.length < 4) return { error: "Se necesitan al menos 4 jugadores." };
 
-  const id = await sql.begin(async (tx) => {
-    const created = newNames.length
-      ? await tx<{ id: string }[]>`insert into players ${tx(newNames.map((n) => ({ name: n })))} returning id`
-      : [];
-    const playerIds = [...new Set([...selected, ...created.map((r) => r.id)])];
-    const rounds = generateAmericano(playerIds, courts, numRounds);
-    const [t] = await tx<{ id: string }[]>`
-      insert into tournaments (name, played_on, points_per_match, courts, num_rounds, created_by)
-      values (${name}, ${playedOn}, ${pointsPerMatch}, ${courts}, ${numRounds}, ${me.id}) returning id`;
-    await tx`insert into tournament_players ${tx(playerIds.map((p) => ({ tournament_id: t.id, player_id: p })))}`;
+  const [t] = await sql<{ id: string }[]>`
+    insert into tournaments (name, played_on, format, points_per_match, courts, max_players, status, created_by)
+    values (${name}, ${playedOn}, ${format}, ${pointsPerMatch}, ${courts}, ${maxPlayers}, 'open', ${me.id})
+    returning id`;
+  if (str(fd, "joinMe") === "1" && me.playerId) {
+    await sql`insert into tournament_players (tournament_id, player_id) values (${t.id}, ${me.playerId}) on conflict do nothing`;
+  }
+  revalidatePath("/");
+  redirect(`/torneos/${t.id}`);
+}
+
+async function playerCount(tournamentId: string) {
+  const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from tournament_players where tournament_id = ${tournamentId}`;
+  return n;
+}
+
+export async function joinTournament(_: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const id = str(fd, "id");
+  if (!user.playerId) return { error: "Tu cuenta no tiene jugador asociado." };
+  const [t] = await sql<{ status: string; max_players: number | null }[]>`select status, max_players from tournaments where id = ${id}`;
+  if (!t || t.status !== "open") return { error: "Las inscripciones de este torneo están cerradas." };
+  if (t.max_players != null && (await playerCount(id)) >= t.max_players) return { error: "El torneo ya está lleno." };
+  await sql`insert into tournament_players (tournament_id, player_id) values (${id}, ${user.playerId}) on conflict do nothing`;
+  revalidatePath(`/torneos/${id}`);
+  return { ok: "¡Estás inscrito!" };
+}
+
+export async function leaveTournament(fd: FormData) {
+  const user = await requireUser();
+  const id = str(fd, "id");
+  if (!user.playerId) return;
+  await sql`delete from tournament_players tp using tournaments t
+            where t.id = tp.tournament_id and t.status = 'open' and tp.tournament_id = ${id} and tp.player_id = ${user.playerId}`;
+  revalidatePath(`/torneos/${id}`);
+}
+
+export async function addPlayersToTournament(_: FormState, fd: FormData): Promise<FormState> {
+  const m = await managedTournament(str(fd, "id"));
+  if (!m) return { error: "No puedes administrar este torneo." };
+  if (m.t.status !== "open") return { error: "El torneo ya empezó." };
+  const selected = fd.getAll("players").map(String);
+  const newNames = str(fd, "newPlayers").split("\n").map((x) => x.trim()).filter(Boolean);
+  if (!selected.length && !newNames.length) return { error: "Elige o escribe al menos un jugador." };
+  const current = await playerCount(m.t.id);
+  if (m.t.max_players != null && current + selected.length + newNames.length > m.t.max_players)
+    return { error: `Solo quedan ${m.t.max_players - current} cupos.` };
+  await sql.begin(async (tx) => {
+    const created = newNames.length ? await tx<{ id: string }[]>`insert into players ${tx(newNames.map((n) => ({ name: n })))} returning id` : [];
+    const ids = [...new Set([...selected, ...created.map((r) => r.id)])];
+    await tx`insert into tournament_players ${tx(ids.map((p) => ({ tournament_id: m.t.id, player_id: p })))} on conflict do nothing`;
+  });
+  revalidatePath(`/torneos/${m.t.id}`);
+  return { ok: "Jugadores agregados." };
+}
+
+export async function removePlayerFromTournament(fd: FormData) {
+  const m = await managedTournament(str(fd, "id"));
+  if (!m || m.t.status !== "open") return;
+  await sql`delete from tournament_players where tournament_id = ${m.t.id} and player_id = ${str(fd, "playerId")}`;
+  revalidatePath(`/torneos/${m.t.id}`);
+}
+
+export async function startTournament(_: FormState, fd: FormData): Promise<FormState> {
+  const m = await managedTournament(str(fd, "id"));
+  if (!m) return { error: "No puedes administrar este torneo." };
+  if (m.t.status !== "open") return { error: "El torneo ya empezó." };
+  const numRounds = Number(str(fd, "rounds"));
+  if (!Number.isInteger(numRounds) || numRounds < 1 || numRounds > 40) return { error: "Rondas: entre 1 y 40." };
+  const players = await sql<{ player_id: string }[]>`select player_id from tournament_players where tournament_id = ${m.t.id}`;
+  if (players.length < 4) return { error: "Se necesitan al menos 4 jugadores." };
+  const rounds = generateAmericano(players.map((p) => p.player_id), m.t.courts, numRounds);
+  await sql.begin(async (tx) => {
     const rows = rounds.flatMap((r) =>
-      r.matches.map((m) => ({
-        tournament_id: t.id,
+      r.matches.map((x) => ({
+        tournament_id: m.t.id,
         round: r.round,
-        court: m.court,
-        team_a_p1: m.teamA[0],
-        team_a_p2: m.teamA[1],
-        team_b_p1: m.teamB[0],
-        team_b_p2: m.teamB[1],
+        court: x.court,
+        team_a_p1: x.teamA[0],
+        team_a_p2: x.teamA[1],
+        team_b_p1: x.teamB[0],
+        team_b_p2: x.teamB[1],
       })),
     );
+    await tx`delete from matches where tournament_id = ${m.t.id}`;
     await tx`insert into matches ${tx(rows)}`;
-    return t.id;
+    await tx`update tournaments set status = 'in_progress', num_rounds = ${numRounds} where id = ${m.t.id}`;
   });
+  revalidatePath(`/torneos/${m.t.id}`);
   revalidatePath("/");
-  redirect(`/torneos/${id}`);
+  return { ok: "¡Arrancó el torneo!" };
 }
 
 export async function saveScore(_: FormState, fd: FormData): Promise<FormState> {
-  await requireOrganizer();
   const matchId = str(fd, "matchId");
+  const [match] = await sql<{ tournament_id: string }[]>`select tournament_id from matches where id = ${matchId}`;
+  if (!match) return { error: "Partido no encontrado." };
+  const m = await managedTournament(match.tournament_id);
+  if (!m) return { error: "No puedes cargar marcadores en este torneo." };
+  if (m.t.status !== "in_progress") return { error: "El torneo no está en juego." };
   const rawA = str(fd, "scoreA");
   const rawB = str(fd, "scoreB");
-  const [m] = await sql<{ tournament_id: string; points_per_match: number | null; status: string }[]>`
-    select m.tournament_id, t.points_per_match, t.status
-    from matches m join tournaments t on t.id = m.tournament_id where m.id = ${matchId}`;
-  if (!m) return { error: "Partido no encontrado." };
-  if (m.status === "finished") return { error: "El torneo está cerrado." };
   if (rawA === "" && rawB === "") {
     await sql`update matches set score_a = null, score_b = null, updated_at = now() where id = ${matchId}`;
   } else {
     const a = Number(rawA);
     const b = Number(rawB);
-    const err = validateScore(a, b, m.points_per_match);
+    const err = validateScore(a, b, m.t.points_per_match);
     if (err) return { error: err };
     await sql`update matches set score_a = ${a}, score_b = ${b}, updated_at = now() where id = ${matchId}`;
   }
-  revalidatePath(`/torneos/${m.tournament_id}`);
+  revalidatePath(`/torneos/${m.t.id}`);
   return { ok: "Guardado" };
 }
 
 export async function setTournamentStatus(fd: FormData) {
-  await requireOrganizer();
-  const id = str(fd, "id");
+  const m = await managedTournament(str(fd, "id"));
+  if (!m || m.t.status === "open") return;
   const status = str(fd, "status") === "finished" ? "finished" : "in_progress";
-  await sql`update tournaments set status = ${status} where id = ${id}`;
-  revalidatePath(`/torneos/${id}`);
+  await sql`update tournaments set status = ${status} where id = ${m.t.id}`;
+  revalidatePath(`/torneos/${m.t.id}`);
   revalidatePath("/");
 }
 
 export async function deleteTournament(fd: FormData) {
-  await requireOrganizer();
-  const id = str(fd, "id");
-  await sql`delete from tournaments where id = ${id}`;
+  const m = await managedTournament(str(fd, "id"));
+  if (!m) return;
+  const [{ played }] = await sql<{ played: number }[]>`
+    select count(*)::int as played from matches where tournament_id = ${m.t.id} and score_a is not null`;
+  if (played > 0) return; // no se borra un torneo con resultados
+  await sql`delete from tournaments where id = ${m.t.id}`;
   revalidatePath("/");
   redirect("/");
 }

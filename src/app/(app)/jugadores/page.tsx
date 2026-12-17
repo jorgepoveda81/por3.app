@@ -31,18 +31,21 @@ export default async function PlayersPage() {
             </div>
             <div className="flex items-center gap-3">
               {p.userId ? (
-                <span className="label">{p.role === "organizer" ? "Organizador" : "Con cuenta"}</span>
+                p.userId === me.id ? (
+                  <span className="label">Organizador (tú)</span>
+                ) : (
+                  <form action={setRole} className="flex items-center gap-2">
+                    <input type="hidden" name="userId" value={p.userId} />
+                    <select name="role" defaultValue={p.role ?? "player"} className="input h-9 w-auto py-0 text-sm">
+                      <option value="player">Jugador</option>
+                      <option value="premium">Premium (crea torneos)</option>
+                      <option value="organizer">Organizador (administra todo)</option>
+                    </select>
+                    <button className="btn-ghost h-9 px-3 text-xs">Guardar</button>
+                  </form>
+                )
               ) : (
                 <span className="label text-muted/70">Sin cuenta</span>
-              )}
-              {p.userId && p.userId !== me.id && (
-                <form action={setRole}>
-                  <input type="hidden" name="userId" value={p.userId} />
-                  <input type="hidden" name="role" value={p.role === "organizer" ? "player" : "organizer"} />
-                  <button className="text-xs font-semibold underline underline-offset-4 hover:text-court">
-                    {p.role === "organizer" ? "Quitar organizador" : "Hacer organizador"}
-                  </button>
-                </form>
               )}
             </div>
           </li>

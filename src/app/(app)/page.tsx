@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { StatusBadge } from "@/components/StatusBadge";
-import { getUser } from "@/lib/auth";
+import { canCreateTournaments, getUser } from "@/lib/auth";
 import { fmtDate, pointsLabel } from "@/lib/format";
 import { listTournaments } from "@/lib/queries";
 
 export default async function Home() {
   const [user, tournaments] = await Promise.all([getUser(), listTournaments()]);
-  const isOrganizer = user?.role === "organizer";
+  const isOrganizer = !!user && canCreateTournaments(user);
   return (
     <>
       <div className="mb-8 flex items-end justify-between gap-4">
@@ -44,19 +44,21 @@ export default async function Home() {
                   <div className="min-w-0">
                     <div className="truncate font-semibold">{t.name}</div>
                     <div className="mt-0.5 text-sm text-muted">
-                      {t.players} jugadores · {t.courts} {t.courts === 1 ? "cancha" : "canchas"} · {t.numRounds} rondas · {pointsLabel(t.pointsPerMatch)}
+                      {t.status === "open" ? `${t.players}/${t.maxPlayers ?? "?"} inscritos` : `${t.players} jugadores`} · {t.courts}{" "}
+                      {t.courts === 1 ? "cancha" : "canchas"}
+                      {t.numRounds ? ` · ${t.numRounds} rondas` : ""} · {pointsLabel(t.pointsPerMatch)}
                     </div>
                   </div>
                   <div className="flex flex-col items-end gap-2">
                     <StatusBadge status={t.status} />
-                    <div className="flex items-center gap-2 text-xs text-muted">
+                    {t.status !== "open" && <div className="flex items-center gap-2 text-xs text-muted">
                       <span className="hidden h-1 w-20 overflow-hidden rounded-full bg-line sm:block">
                         <span className="block h-full bg-ink" style={{ width: `${pct}%` }} />
                       </span>
                       <span className="font-mono">
                         {t.matchesPlayed}/{t.matchesTotal}
                       </span>
-                    </div>
+                    </div>}
                   </div>
                 </Link>
               </li>

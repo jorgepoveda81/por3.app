@@ -14,9 +14,12 @@ export type TournamentSummary = {
   id: string;
   name: string;
   playedOn: Date;
-  status: "in_progress" | "finished";
+  status: "open" | "in_progress" | "finished";
+  format: string;
   courts: number;
-  numRounds: number;
+  numRounds: number | null;
+  maxPlayers: number | null;
+  createdBy: string | null;
   pointsPerMatch: number | null;
   players: number;
   matchesTotal: number;
@@ -43,8 +46,8 @@ export async function listPlayers() {
 
 export async function listTournaments() {
   return sql<TournamentSummary[]>`
-    select t.id, t.name, t.played_on as "playedOn", t.status, t.courts, t.num_rounds as "numRounds",
-      t.points_per_match as "pointsPerMatch",
+    select t.id, t.name, t.played_on as "playedOn", t.status, t.format, t.courts, t.num_rounds as "numRounds",
+      t.max_players as "maxPlayers", t.created_by as "createdBy", t.points_per_match as "pointsPerMatch",
       (select count(*)::int from tournament_players tp where tp.tournament_id = t.id) as players,
       (select count(*)::int from matches m where m.tournament_id = t.id) as "matchesTotal",
       (select count(*)::int from matches m where m.tournament_id = t.id and m.score_a is not null) as "matchesPlayed"
@@ -55,13 +58,13 @@ export async function listTournaments() {
 export async function getTournament(id: string) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const [t] = await sql<TournamentSummary[]>`
-    select t.id, t.name, t.played_on as "playedOn", t.status, t.courts, t.num_rounds as "numRounds",
-      t.points_per_match as "pointsPerMatch", 0 as players, 0 as "matchesTotal", 0 as "matchesPlayed"
+    select t.id, t.name, t.played_on as "playedOn", t.status, t.format, t.courts, t.num_rounds as "numRounds",
+      t.max_players as "maxPlayers", t.created_by as "createdBy", t.points_per_match as "pointsPerMatch", 0 as players, 0 as "matchesTotal", 0 as "matchesPlayed"
     from tournaments t where t.id = ${id}`;
   if (!t) return null;
   const players = await sql<{ id: string; name: string; avatarVersion: Date | null }[]>`
     select p.id, p.name, p.avatar_updated_at as "avatarVersion" from tournament_players tp join players p on p.id = tp.player_id
-    where tp.tournament_id = ${id} order by lower(p.name)`;
+    where tp.tournament_id = ${id} order by tp.joined_at, lower(p.name)`;
   const matches = await sql<MatchRow[]>`
     select id, round, court, team_a_p1 as a1, team_a_p2 as a2, team_b_p1 as b1, team_b_p2 as b2,
       score_a as "scoreA", score_b as "scoreB"
@@ -73,7 +76,40 @@ export async function getTournament(id: string) {
   return { tournament: t, players, matches, standings };
 }
 
-export type RankingRow = StandingRow & { name: string; avatarVersion: Date | null; tournaments: number; avg: number };
+export type Podium = { gold: number; silver: number; bronze: number };
+export type RankingRow = StandingRow & { name: string; avatarVersion: Date | null; tournaments: number; avg: number; podium: Podium };
+
+type RawMatch = { tournamentId: string; a1: string; a2: string; b1: string; b2: string; scoreA: number | null; scoreB: number | null };
+
+/** Tabla de cada torneo a partir de sus partidos. */
+function standingsByTournament(matches: RawMatch[]) {
+  const byT = new Map<string, RawMatch[]>();
+  for (const m of matches) byT.set(m.tournamentId, [...(byT.get(m.tournamentId) ?? []), m]);
+  const out = new Map<string, StandingRow[]>();
+  for (const [tid, ms] of byT) {
+    const ids = [...new Set(ms.flatMap((m) => [m.a1, m.a2, m.b1, m.b2]))];
+    out.set(tid, computeStandings(ids, ms.map((m) => ({ teamA: [m.a1, m.a2], teamB: [m.b1, m.b2], scoreA: m.scoreA, scoreB: m.scoreB }))));
+  }
+  return out;
+}
+
+/** Podios (top 3) de los torneos finalizados. */
+async function finishedPodiums() {
+  const matches = await sql<RawMatch[]>`
+    select m.tournament_id as "tournamentId", m.team_a_p1 as a1, m.team_a_p2 as a2, m.team_b_p1 as b1, m.team_b_p2 as b2,
+      m.score_a as "scoreA", m.score_b as "scoreB"
+    from matches m join tournaments t on t.id = m.tournament_id where t.status = 'finished'`;
+  const podium = new Map<string, Podium>();
+  for (const rows of standingsByTournament(matches).values()) {
+    rows.slice(0, 3).forEach((r, i) => {
+      if (r.played === 0) return;
+      const p = podium.get(r.playerId) ?? { gold: 0, silver: 0, bronze: 0 };
+      p[(["gold", "silver", "bronze"] as const)[i]]++;
+      podium.set(r.playerId, p);
+    });
+  }
+  return podium;
+}
 
 /** Ranking acumulado de todos los torneos (partidos con marcador). */
 export async function globalRanking(): Promise<RankingRow[]> {
@@ -90,6 +126,7 @@ export async function globalRanking(): Promise<RankingRow[]> {
       if (!tournamentsBy.has(p)) tournamentsBy.set(p, new Set());
       tournamentsBy.get(p)!.add(m.tournamentId);
     }
+  const podiums = await finishedPodiums();
   const rows = computeStandings(
     [...tournamentsBy.keys()],
     matches.map((m) => ({ teamA: [m.a1, m.a2], teamB: [m.b1, m.b2], scoreA: m.scoreA, scoreB: m.scoreB })),
@@ -100,6 +137,7 @@ export async function globalRanking(): Promise<RankingRow[]> {
     avatarVersion: byId.get(r.playerId)?.avatarVersion ?? null,
     tournaments: tournamentsBy.get(r.playerId)?.size ?? 0,
     avg: r.played ? r.pointsFor / r.played : 0,
+    podium: podiums.get(r.playerId) ?? { gold: 0, silver: 0, bronze: 0 },
   }));
 }
 
@@ -144,4 +182,53 @@ export function ageFrom(birth: Date | null) {
   let age = now.getUTCFullYear() - b.getUTCFullYear();
   if (now.getUTCMonth() < b.getUTCMonth() || (now.getUTCMonth() === b.getUTCMonth() && now.getUTCDate() < b.getUTCDate())) age--;
   return age;
+}
+
+export type TournamentHistory = {
+  id: string;
+  name: string;
+  playedOn: Date;
+  status: string;
+  position: number | null;
+  of: number;
+  row: StandingRow | null;
+};
+
+/** Perfil público: datos + historial por torneo con posición. */
+export async function publicProfile(playerId: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(playerId)) return null;
+  const profile = await getProfile(playerId);
+  if (!profile) return null;
+  const tournaments = await sql<{ id: string; name: string; playedOn: Date; status: string }[]>`
+    select t.id, t.name, t.played_on as "playedOn", t.status
+    from tournament_players tp join tournaments t on t.id = tp.tournament_id
+    where tp.player_id = ${playerId} and t.status <> 'open'
+    order by t.played_on desc, t.created_at desc`;
+  const ids = tournaments.map((t) => t.id);
+  const matches = ids.length
+    ? await sql<RawMatch[]>`
+        select tournament_id as "tournamentId", team_a_p1 as a1, team_a_p2 as a2, team_b_p1 as b1, team_b_p2 as b2,
+          score_a as "scoreA", score_b as "scoreB"
+        from matches where tournament_id = any(${ids})`
+    : [];
+  const tables = standingsByTournament(matches);
+  const history: TournamentHistory[] = tournaments.map((t) => {
+    const rows = tables.get(t.id) ?? [];
+    const idx = rows.findIndex((r) => r.playerId === playerId);
+    const row = idx >= 0 ? rows[idx] : null;
+    return { ...t, position: row && row.played > 0 ? idx + 1 : null, of: rows.length, row };
+  });
+  const podium: Podium = { gold: 0, silver: 0, bronze: 0 };
+  for (const h of history) {
+    if (h.status === "finished" && h.position && h.position <= 3) podium[(["gold", "silver", "bronze"] as const)[h.position - 1]]++;
+  }
+  const totals = history.reduce(
+    (acc, h) => ({
+      played: acc.played + (h.row?.played ?? 0),
+      won: acc.won + (h.row?.won ?? 0),
+      points: acc.points + (h.row?.pointsFor ?? 0),
+    }),
+    { played: 0, won: 0, points: 0 },
+  );
+  return { profile, history, podium, totals };
 }

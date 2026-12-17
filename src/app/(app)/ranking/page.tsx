@@ -1,3 +1,4 @@
+import { PodiumCount } from "@/components/Crown";
 import { StandingsTable } from "@/components/StandingsTable";
 import { requireUser } from "@/lib/auth";
 import { globalRanking } from "@/lib/queries";
@@ -23,6 +24,7 @@ export default async function RankingPage() {
           ]}
           rows={rows.map((r) => ({
             ...r,
+            badge: <PodiumCount {...r.podium} />,
             extra: (
               <>
                 <td className="hidden px-2 py-2.5 text-right font-mono text-muted sm:table-cell">{r.tournaments}</td>
@@ -32,7 +34,7 @@ export default async function RankingPage() {
           }))}
         />
       )}
-      <p className="mt-4 text-xs text-muted">Orden: puntos totales, luego partidos ganados, luego diferencia.</p>
+      <p className="mt-4 text-xs text-muted">Orden: puntos totales, luego partidos ganados, luego diferencia. Las coronas son podios en torneos finalizados.</p>
     </>
   );
 }

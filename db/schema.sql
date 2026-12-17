@@ -76,3 +76,14 @@ alter table players add column if not exists avatar_updated_at timestamptz;
 do $$ begin
   alter table players add constraint players_side_check check (side is null or side in ('drive', 'reves', 'ambos'));
 exception when duplicate_object then null; end $$;
+
+-- Inscripciones: un torneo puede crearse "abierto" con cupos y armarse al empezar.
+alter table tournaments add column if not exists max_players int;
+alter table tournaments alter column num_rounds drop not null;
+alter table tournaments drop constraint if exists tournaments_status_check;
+alter table tournaments add constraint tournaments_status_check check (status in ('open', 'in_progress', 'finished'));
+alter table tournament_players add column if not exists joined_at timestamptz not null default now();
+
+-- Roles: player (juega), premium (puede crear torneos), organizer (administra todo).
+alter table users drop constraint if exists users_role_check;
+alter table users add constraint users_role_check check (role in ('player', 'premium', 'organizer'));

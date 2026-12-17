@@ -14,7 +14,7 @@ export type User = {
   id: string;
   email: string;
   name: string;
-  role: "player" | "organizer";
+  role: "player" | "premium" | "organizer";
   playerId: string | null;
   avatarVersion: Date | null;
 };
@@ -77,4 +77,24 @@ export async function requireOrganizer() {
   const user = await requireUser();
   if (user.role !== "organizer") redirect("/");
   return user;
+}
+
+export const canCreateTournaments = (u: Pick<User, "role">) => u.role === "organizer" || u.role === "premium";
+export const canManage = (u: Pick<User, "id" | "role">, createdBy: string | null) => u.role === "organizer" || createdBy === u.id;
+
+export async function requireCreator() {
+  const user = await requireUser();
+  if (!canCreateTournaments(user)) redirect("/");
+  return user;
+}
+
+/** Devuelve el torneo si el usuario puede administrarlo (organizador o quien lo creó); si no, null. */
+export async function managedTournament(id: string) {
+  const user = await requireUser();
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const [t] = await sql<
+    { id: string; created_by: string | null; status: string; courts: number; max_players: number | null; points_per_match: number | null }[]
+  >`select id, created_by, status, courts, max_players, points_per_match from tournaments where id = ${id}`;
+  if (!t || !canManage(user, t.created_by)) return null;
+  return { user, t };
 }

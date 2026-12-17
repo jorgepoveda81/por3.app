@@ -1,16 +1,21 @@
 import type { StandingRow } from "@/lib/standings";
+import Link from "next/link";
 import { Avatar } from "./Avatar";
+import { Crown, MEDALS } from "./Crown";
 
-type Row = StandingRow & { name: string; avatarVersion?: Date | null; extra?: React.ReactNode };
+type Row = StandingRow & { name: string; avatarVersion?: Date | null; extra?: React.ReactNode; badge?: React.ReactNode };
 
 export function StandingsTable({
   rows,
   highlightId,
   extraHeader,
+  crowns = false,
 }: {
   rows: Row[];
   highlightId?: string | null;
   extraHeader?: { label: string; title: string }[];
+  /** Torneo finalizado: coronas a los 3 primeros. */
+  crowns?: boolean;
 }) {
   const th = "px-2 py-2.5 text-right font-semibold";
   return (
@@ -38,18 +43,21 @@ export function StandingsTable({
             return (
               <tr key={r.playerId} className={me ? "bg-lime/30" : undefined}>
                 <td className="py-2.5 pl-4 font-mono text-muted">
-                  {i === 0 && r.played > 0 ? (
+                  {crowns && i < 3 && r.played > 0 ? (
+                    <Crown medal={MEDALS[i]} size={20} />
+                  ) : i === 0 && r.played > 0 ? (
                     <span className="inline-flex size-5 items-center justify-center rounded-full bg-lime text-[11px] font-bold text-navy ring-1 ring-navy">1</span>
                   ) : (
                     i + 1
                   )}
                 </td>
                 <td className="px-2 py-2 font-medium">
-                  <span className="flex items-center gap-2.5">
+                  <Link href={`/perfil/${r.playerId}`} className="group flex items-center gap-2.5">
                     <Avatar player={{ id: r.playerId, name: r.name, avatarVersion: r.avatarVersion }} size={26} />
-                    <span className="truncate">{r.name}</span>
+                    <span className="truncate underline-offset-4 group-hover:underline">{r.name}</span>
                     {me && <span className="label">Tú</span>}
-                  </span>
+                    {r.badge}
+                  </Link>
                 </td>
                 {r.extra}
                 <td className="px-2 py-2.5 text-right font-mono text-muted">{r.played}</td>
